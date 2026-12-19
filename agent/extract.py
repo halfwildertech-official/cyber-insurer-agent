@@ -120,6 +120,8 @@ def load_portfolio() -> dict:
             print(f"[extract] {cid}: LLM failed ({type(e).__name__}), using rules")
             rec = parse_rules(cid, text)
         out[cid] = rec.model_dump()
+    from . import engine
+    out.update(engine.generate_customers(len(out) + 1, int(os.environ.get("BOOK_SIZE", "300")) - len(out)))
     return {"mode": mode, "customers": out}
 
 

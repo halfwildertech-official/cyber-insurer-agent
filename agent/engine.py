@@ -133,7 +133,7 @@ def run_trigger(customers: dict, vendor: str, llm=False) -> dict:
         sources = {e["source"] for e in ev}
         label = "Likely" if ("customer file" in sources or len(sources) >= 2) else "Mentioned"
         exposure = 1.0 if label == "Likely" else 0.6
-        duties = duty_check(c, vendor, llm)
+        duties = duty_check(c, vendor, llm and not c.get("synthetic_filler"))
         n = max(len(duties), 1)
         failed = sum(d["result"] == "failed" for d in duties)
         missing = sum(d["result"] == "not evidenced" for d in duties)
@@ -231,3 +231,107 @@ def outreach_draft(company: str, vendor: str) -> str:
             "and monitor connected-app activity.\n\nWe're offering a free, no-obligation exposure check: a short list of what "
             "to verify and how. If useful, we can also talk about cyber cover going forward (incidents already under way "
             "aren't covered by new policies).\n\nReply STOP to opt out.\n")
+
+
+# ---------- breach notices: vendor + attack path ----------
+ALIASES = {"drift": "Salesloft (incl. Drift)", "salesloft": "Salesloft (incl. Drift)", "moveit": "Progress MOVEit Transfer",
+           "okta": "Okta", "snowflake": "Snowflake", "circleci": "CircleCI", "adp": "ADP", "aws": "Amazon Web Services",
+           "amazon web services": "Amazon Web Services", "atlassian": "Atlassian Cloud", "jira": "Atlassian Cloud"}
+ATTACK = {
+    "Salesloft (incl. Drift)": "Stolen OAuth tokens from the Drift integration used to export data from customers' Salesforce",
+    "Progress MOVEit Transfer": "SQL injection in the internet-facing MOVEit Transfer web app, files stolen",
+    "Okta": "Support-system access exposed admin session tokens",
+    "Snowflake": "Stolen passwords used on accounts without MFA",
+    "CircleCI": "Malware on an engineer's laptop stole session tokens; customer secrets exposed",
+    "ADP": "Account takeover of payroll admin logins",
+    "Amazon Web Services": "Leaked access keys used against customer accounts",
+    "Atlassian Cloud": "Stolen API tokens used to read tickets and pages",
+}
+NOTICES = {
+    "drift": ("Salesloft security update (replayed from 26 Aug 2025)",
+              "We identified a security issue in the Drift application. Between 8 and 18 August a threat actor used OAuth "
+              "tokens from the Drift integration with Salesforce to export data from some customers' Salesforce instances. "
+              "We have revoked Drift's connections to Salesforce. Customers should rotate API keys and credentials "
+              "connected to Drift and review Salesforce logs for unusual exports."),
+}
+
+
+def find_vendor_in_text(text: str):
+    low = text.lower()
+    for k, v in ALIASES.items():
+        if k in low:
+            return v
+    return resolve_vendor(text)
+
+
+def attack_path(vendor: str, text: str) -> str:
+    low = text.lower()
+    if "oauth" in low and "token" in low:
+        tgt = "Salesforce" if "salesforce" in low else "connected apps"
+        return f"Stolen OAuth tokens used to reach {tgt} and export data"
+    if "sql injection" in low:
+        return "SQL injection in an internet-facing app, files stolen"
+    return ATTACK.get(vendor, "Not stated in the notice")
+
+
+def customer_gaps(c: dict) -> list:
+    """What a customer sees right after upload: plain gaps in their own file."""
+    out = []
+    for x in c["controls"]:
+        if x["status"] != "in place":
+            out.append({"type": "Control gap", "text": f"{x['id']}: {x['text']} ({x['status']})"})
+    for s in PUBLIC.get(c["id"], []):
+        if s["vendor"] not in c["vendors"] and s["vendor"].split(" (")[0] not in " ".join(c["vendors"]):
+            out.append({"type": "Undeclared vendor", "text": f"{s['vendor'].split(' (')[0]} is in use ({s['source'].split(' (')[0]}) but not listed in Section III"})
+            break
+    y, m = map(int, c["period_end"].split("-"))
+    if (TODAY.year - y) * 12 + TODAY.month - m > 12:
+        out.append({"type": "Expired report", "text": f"SOC 2 period ended {c['period_end']}"})
+    if c["opinion"] == "qualified":
+        out.append({"type": "Qualified opinion", "text": "Auditor found control failures"})
+    return out
+
+
+# ---------- synthetic book filler (to a 300-customer book) ----------
+def generate_customers(start: int, n: int, seed: int = 7) -> dict:
+    import random
+    rnd = random.Random(seed)
+    first = ["North", "Blue", "Silver", "Red", "Green", "High", "Clear", "Bright", "Stone", "River", "Oak", "Iron", "Sun", "Lake",
+             "Cedar", "Maple", "Falcon", "Copper", "Harbor", "Summit", "Pine", "Coral", "Amber", "Ivory", "Orbit", "Prairie"]
+    second = ["field", "gate", "point", "ridge", "wave", "line", "stone", "bridge", "works", "path", "brook", "crest", "view", "dale"]
+    kinds = [("Health", "patient records"), ("Fintech", "bank and card data"), ("SaaS", "business data and PII"),
+             ("Retail", "customer contact and card data"), ("Logistics", "shipment and contact data"), ("Legal", "legal case files"),
+             ("Education", "student records"), ("Media", "subscriber contact data"), ("HR software", "payroll and HR data"),
+             ("Manufacturing", "IP and supplier data"), ("Travel", "traveller passports and PII"), ("Insurance", "policyholder PII")]
+    suffix = ["Group", "Labs", "Systems", "Health", "Partners", "Co", "Tech", "Services", "Digital", "Holdings"]
+    use = {"Amazon Web Services": .9, "Okta": .6, "Atlassian Cloud": .6, "ADP": .4, "Snowflake": .3,
+           "Salesloft (incl. Drift)": .16, "CircleCI": .25, "Progress MOVEit Transfer": .1}
+    out, used = {}, set()
+    for i in range(start, start + n):
+        while True:
+            a, b = rnd.choice(first), rnd.choice(second)
+            nm = f"{a}{b} {rnd.choice(suffix)}"
+            if nm not in used and a.lower() != b:
+                used.add(nm)
+                break
+        ind, dt = rnd.choice(kinds)
+        vendors = [v for v, p in use.items() if rnd.random() < p]
+        controls = []
+        for v in vendors:
+            for d in VENDORS[v]["customer_duties"]:
+                r = rnd.random()
+                st = "in place" if r < .93 else ("exception" if r < .97 else "not in place")
+                controls.append({"id": d["id"], "vendor": v, "text": d["text"], "status": st})
+        cid = f"C{i:03d}"
+        out[cid] = {"id": cid, "name": nm, "industry": ind, "headcount": rnd.randint(40, 6000),
+                    "records_held": rnd.choice([20_000, 50_000, 120_000, 400_000, 900_000, 2_000_000]), "data_type": dt,
+                    "frameworks": ["SOC 2 Type II"] + rnd.sample(["GDPR", "CCPA", "ISO 27001", "HIPAA", "PDPL", "VPAT"], 2),
+                    "period_end": f"{rnd.choice([2025, 2026, 2026, 2026])}-{rnd.randint(1, 11):02d}",
+                    "opinion": "qualified" if rnd.random() < .03 else "unqualified", "vendors": vendors,
+                    "controls": controls, "synthetic_filler": True}
+        if "Salesloft (incl. Drift)" not in vendors and rnd.random() < .05:
+            PUBLIC.setdefault(cid, []).append({"vendor": "Salesloft (incl. Drift)", "source": "job post (simulated)",
+                                               "quote": rnd.choice(["Experience with Salesloft cadences a plus.",
+                                                                    "Our SDR stack: Salesforce, Salesloft, Gong.",
+                                                                    "You'll manage Drift chat routing for inbound leads."])})
+    return out

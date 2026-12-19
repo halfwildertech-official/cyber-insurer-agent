@@ -18,6 +18,8 @@
       <div class="nav-label">Book</div>
       <a href="#customers" data-view="customers"><span data-icon="building"></span>Customers<span class="count muted num" id="navCust"></span></a>
       <a href="#activity" data-view="activity"><span data-icon="list"></span>Activity</a>
+      <div class="nav-label">Demo</div>
+      <a href="/portal?c=C14" target="_blank" rel="noopener" id="portalLink"><span data-icon="message"></span>Customer portal ↗</a>
     </nav>
     <div class="side-foot">
       <div class="row"><span>Reading</span><span id="modeLabel">Rules</span></div>
@@ -30,8 +32,9 @@
     <header class="top">
       <div><h1 id="pageTitle">Overview</h1><p id="pageSub"></p></div>
       <div class="actions">
-        <input class="input" id="signalInput" placeholder="Vendor name, e.g. Salesloft Drift" style="width:260px" aria-label="Vendor breach signal">
-        <button class="btn btn-primary" id="signalBtn"><span data-icon="bolt"></span>Run breach signal</button>
+        <span class="badge b-green" id="watchChip">Watching vendor news · CISA KEV</span>
+        <input class="input" id="signalInput" placeholder="Backup: Salesloft Drift breached" style="width:250px" aria-label="Type a breach notice">
+        <button class="btn" id="signalBtn"><span data-icon="bolt"></span>Run</button>
       </div>
     </header>
 
@@ -68,8 +71,7 @@
           <div class="row" style="gap:var(--s4);align-items:flex-end">
             <label class="field" style="width:280px">Company name (optional)<input class="input" id="company" placeholder="Read from the files if empty"></label>
             <span class="spacer"></span>
-            <a class="btn" id="sampleDl" href="#" download><span data-icon="download"></span>Download sample pack</a>
-            <button class="btn" id="sampleBtn"><span data-icon="play"></span>Submit sample pack</button>
+            <a class="btn" id="sampleDl" href="#" download><span data-icon="download"></span>Download sample SOC 2</a>
           </div>
           <label class="drop" id="drop">
             <input type="file" id="fileInput" multiple hidden accept=".pdf,.md,.txt,.zip,.json,.csv">
@@ -98,7 +100,7 @@
             <div class="card-body flush"><table class="table" id="incTable"></table></div>
           </div>
           <div class="stack">
-            <div class="card" id="alertCard"></div>
+            <div class="card" id="inbox"></div>
             <div class="card" id="incRun"></div>
           </div>
         </div>

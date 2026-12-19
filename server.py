@@ -1,5 +1,8 @@
-"""Cyber insurer agent: API + dashboard. Run: python -m uvicorn server:app --port 8000"""
+"""Cyber insurer agent: API, insurer dashboard (/) and customer portal (/portal).
+Run: python -m uvicorn server:app --port 8000 --reload
+"""
 import os
+import threading
 import time
 from pathlib import Path
 from typing import List
@@ -14,45 +17,44 @@ from agent import engine, extract, feeds, pipeline, slack
 app = FastAPI(title="Cyber insurer agent")
 ROOT = Path(__file__).resolve().parent
 BASE_URL = os.environ.get("BASE_URL", "http://localhost:8000")
-# One customer is held back so it can be submitted live through intake during the demo.
-HOLDOUT = os.environ.get("DEMO_HOLDOUT", "C21")
+# One customer is held back so it can upload its SOC 2 live through the customer portal.
+HOLDOUT = os.environ.get("DEMO_HOLDOUT", "C14")
+UPLOADS = ROOT / "uploads"
 
-STATE = {"customers": {}, "result": None, "alert": None, "events": []}
+STATE = {"customers": {}, "result": None, "alerts": [], "events": [], "news_queue": [], "outreach": {},
+         "autoplay": int(os.environ.get("DEMO_AUTOPLAY", "8")), "base_url": BASE_URL, "kev_status": "not checked yet"}
 
 
 def log(msg):
     STATE["events"].insert(0, {"t": time.strftime("%H:%M:%S"), "msg": msg})
 
 
-def on_change():
-    """Rebuild the alert whenever the incident changes (new customer, reply)."""
-    res = STATE["result"]
-    if not res:
-        return
-    prev = STATE["alert"]
-    STATE["alert"] = {"status": "pending approval", "payload": slack.build_alert(res, BASE_URL),
-                      "updated": bool(prev), "t": time.strftime("%H:%M")}
-
-
-STATE.update(log=log, on_change=on_change)
+STATE.update(log=log, on_change=lambda: None)
 
 
 def seed():
     p = extract.load_portfolio()
     STATE["customers"] = {k: v for k, v in p["customers"].items() if k != HOLDOUT}
-    STATE.update(result=None, alert=None, mode=p["mode"])
+    STATE.update(result=None, alerts=[], mode=p["mode"], outreach={})
+    STATE["news_queue"].clear()
     pipeline.RUNS.clear()
     STATE["events"].clear()
-    log(f"Book loaded: {len(STATE['customers'])} customers ({p['mode']} mode). {HOLDOUT} held back for live intake.")
+    log(f"Book loaded: {len(STATE['customers'])} customers ({p['mode']} mode). Watching vendor news and the CISA list.")
 
 
 seed()
+threading.Thread(target=pipeline.watcher, args=(STATE,), daemon=True).start()
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
 
 @app.get("/")
 def index():
     return FileResponse(ROOT / "static" / "index.html")
+
+
+@app.get("/portal")
+def portal_page():
+    return FileResponse(ROOT / "static" / "portal.html")
 
 
 @app.get("/samples/{name}")
@@ -75,11 +77,12 @@ def book():
     vmap = engine.vendor_map(cust)
     shared = sorted(((v, sorted({h["cid"] for h in hs})) for v, hs in vmap.items()), key=lambda x: -len(x[1]))
     return {"mode": "Claude" if extract.use_llm() else "Rules", "accuracy": extract.accuracy(cust),
-            "customers": sorted(cust.values(), key=lambda c: c["id"]),
-            "vendors": [{"vendor": v, "customers": ids, "duties": len(engine.VENDORS.get(engine.resolve_vendor(v) or "", {}).get("customer_duties", []))}
+            "customers": sorted(cust.values(), key=lambda c: int(c["id"][1:])),
+            "vendors": [{"vendor": v, "customers": ids,
+                         "duties": len(engine.VENDORS.get(engine.resolve_vendor(v) or "", {}).get("customer_duties", []))}
                         for v, ids in shared],
             "gaps": engine.gaps(cust), "trends": engine.trends(cust),
-            "holdout": next((p.name for p in extract.REPORTS.glob(f"{HOLDOUT}-*.md")), None)}
+            "holdout": next((p.name for p in extract.REPORTS.glob(f"{HOLDOUT}-*.md")), None), "holdout_id": HOLDOUT}
 
 
 @app.post("/api/intake")
@@ -92,23 +95,85 @@ async def intake(files: List[UploadFile] = File(...), company: str = Form("")):
     return {"run": run["id"]}
 
 
-@app.post("/api/intake/sample")
-def intake_sample():
-    f = next(extract.REPORTS.glob(f"{HOLDOUT}-*.md"))
-    run = pipeline.start_intake(STATE, [(f.name, f.read_bytes())], "")
-    log(f"Intake started: sample pack {f.name}.")
+# ---------- customer portal ----------
+
+@app.get("/api/portal/{cid}")
+def portal(cid: str):
+    c = STATE["customers"].get(cid)
+    name = c["name"] if c else next(
+        (p.stem.split("-", 1)[1].replace("-", " ").title() for p in extract.REPORTS.glob(f"{cid}-*.md")), cid)
+    runs = [r for r in pipeline.list_runs() if r["kind"] == "intake" and r.get("portal") == cid]
+    alerts = [a for a in STATE["alerts"] if a["cid"] == cid and a["status"] == "sent"]
+    row = next((r for r in (STATE["result"] or {}).get("rows", []) if r["cid"] == cid), None)
+    return {"cid": cid, "name": name, "in_book": bool(c), "sample": next((p.name for p in extract.REPORTS.glob(f"{cid}-*.md")), None),
+            "run": ({k: v for k, v in runs[0].items() if k != "t0"} if runs else None), "alerts": alerts, "row": row}
+
+
+@app.post("/api/portal/{cid}/upload")
+async def portal_upload(cid: str, files: List[UploadFile] = File(...)):
+    data = [(f.filename, await f.read()) for f in files]
+    if not data:
+        raise HTTPException(400, "No files")
+    if not data[0][0].upper().startswith(cid):
+        data[0] = (f"{cid}-{data[0][0]}", data[0][1])
+    run = pipeline.start_intake(STATE, data, "")
+    run["portal"] = cid
+    log(f"Customer portal: {cid} uploaded {len(data)} file(s).")
     return {"run": run["id"]}
 
 
-class Signal(BaseModel):
-    vendor: str
-    source: str = "Manual signal"
+@app.post("/api/portal/{cid}/sample")
+def portal_sample(cid: str):
+    f = next(extract.REPORTS.glob(f"{cid}-*.md"), None)
+    if not f:
+        raise HTTPException(404)
+    run = pipeline.start_intake(STATE, [(f.name, f.read_bytes())], "")
+    run["portal"] = cid
+    log(f"Customer portal: {cid} uploaded its SOC 2.")
+    return {"run": run["id"]}
+
+
+@app.post("/api/ack")
+async def ack(cid: str = Form(...), status: str = Form(...), note: str = Form(""), proof: UploadFile = File(None)):
+    res = STATE["result"]
+    if not res:
+        raise HTTPException(400, "No active incident")
+    pname = None
+    if proof is not None and proof.filename:
+        UPLOADS.mkdir(exist_ok=True)
+        pname = Path(proof.filename).name
+        (UPLOADS / f"{cid}-proof-{pname}").write_bytes(await proof.read())
+    for r in res["rows"]:
+        if r["cid"] == cid:
+            r["ack"] = {"status": status, "note": note, "proof": pname, "t": time.strftime("%H:%M")}
+            if status in ("fixed", "not affected"):
+                r["band_before"], r["band"] = r.get("band_before") or r["band"], "Resolved"
+            for a in STATE["alerts"]:
+                if a["cid"] == cid:
+                    a["reply"] = r["ack"]
+            log(f"{r['name']} replied: {status}" + (f", proof attached ({pname})" if pname else "") + ".")
+            return r
+    raise HTTPException(404, "Customer not in this incident")
+
+
+# ---------- detection ----------
+
+class Notice(BaseModel):
+    text: str
+    source: str = "Typed by the underwriter"
 
 
 @app.post("/api/signal")
-def signal(s: Signal):
-    run = pipeline.start_incident(STATE, s.vendor, s.source)
+def signal(n: Notice):
+    run = pipeline.start_incident(STATE, n.text, n.source)
     return {"run": run["id"]}
+
+
+@app.post("/api/news/replay")
+def replay():
+    title, text = engine.NOTICES["drift"]
+    STATE["news_queue"].append({"at": time.time(), "title": title, "text": text, "source": "Vendor news feed (replay)"})
+    return {"queued": True}
 
 
 @app.get("/api/runs")
@@ -116,42 +181,53 @@ def runs():
     return [{k: v for k, v in r.items() if k != "t0"} for r in pipeline.list_runs()]
 
 
-@app.post("/api/approve")
-def approve():
-    if not STATE["alert"]:
-        raise HTTPException(400, "No alert pending")
-    out = slack.send(STATE["alert"]["payload"])
-    STATE["alert"]["status"] = "sent" if out.get("sent") else "approved (preview)"
-    STATE["alert"]["delivery"] = out
-    log("Underwriter approved the alert. " + ("Sent to Slack." if out.get("sent") else "Slack not configured, shown as preview."))
-    return STATE["alert"]
+# ---------- underwriter ----------
+
+def _alert(aid):
+    a = next((x for x in STATE["alerts"] if x["id"] == aid), None)
+    if not a:
+        raise HTTPException(404, "No such alert")
+    return a
 
 
-class Ack(BaseModel):
-    cid: str
-    status: str  # fixed | not affected | need help
-    note: str = ""
+@app.post("/api/alerts/{aid}/approve")
+def alert_approve(aid: str):
+    a = _alert(aid)
+    a.update(status="sent", to="CISO, CEO, CTO", approved_by="underwriter", t=time.strftime("%H:%M"))
+    a["delivery"] = slack.send(slack.customer_alert(a, BASE_URL))
+    log(f"Underwriter approved the alert for {a['name']}. Sent on Slack to CISO, CEO, CTO.")
+    return a
 
 
-@app.post("/api/ack")
-def ack(a: Ack):
-    res = STATE["result"]
-    if not res:
-        raise HTTPException(400, "No active incident")
-    for r in res["rows"]:
-        if r["cid"] == a.cid:
-            r["ack"] = {"status": a.status, "note": a.note, "t": time.strftime("%H:%M")}
-            if a.status in ("fixed", "not affected"):
-                r["band_before"], r["band"] = r.get("band_before") or r["band"], "Resolved"
-            log(f"{r['name']} replied: {a.status}.")
-            return r
-    raise HTTPException(404, "Customer not in this incident")
+@app.post("/api/alerts/{aid}/call")
+def alert_call(aid: str):
+    a = _alert(aid)
+    a["call"] = "Call booked " + time.strftime("%H:%M")
+    log(f"Call booked with {a['name']}.")
+    return a
+
+
+class Correction(BaseModel):
+    note: str
+
+
+@app.post("/api/alerts/{aid}/correction")
+def alert_correction(aid: str, c: Correction):
+    a = _alert(aid)
+    a["correction"] = c.note
+    log(f"Correction sent to {a['name']}: {c.note}")
+    return a
 
 
 @app.get("/api/state")
 def state():
-    return {"result": STATE["result"], "alert": STATE["alert"], "events": STATE["events"][:50]}
+    q = STATE["news_queue"]
+    return {"result": STATE["result"], "alerts": STATE["alerts"], "events": STATE["events"][:60],
+            "kev_status": STATE["kev_status"], "news_due": max(0, round(min(n["at"] for n in q) - time.time())) if q else None,
+            "outreach": STATE["outreach"]}
 
+
+# ---------- outside the book ----------
 
 @app.get("/api/outside")
 def outside(vendor: str):
@@ -161,7 +237,18 @@ def outside(vendor: str):
 
 @app.get("/api/outreach")
 def outreach(company: str, vendor: str):
-    return {"draft": engine.outreach_draft(company, vendor), "status": "needs approval before sending"}
+    return {"draft": engine.outreach_draft(company, vendor), "status": STATE["outreach"].get(company, "draft, needs approval")}
+
+
+class Company(BaseModel):
+    company: str
+
+
+@app.post("/api/outreach/approve")
+def outreach_approve(c: Company):
+    STATE["outreach"][c.company] = "approved, queued"
+    log(f"Outreach to {c.company} approved by a person. Queued.")
+    return {"status": STATE["outreach"][c.company]}
 
 
 @app.get("/api/vuln/{cve}")

@@ -111,7 +111,7 @@ def _intake(st, run, files, company, size):
             soc = next((t for (n, t), (_, k) in zip(docs, kinds) if "SOC 2" in k), docs[0][1] if docs else "")
             m = re.match(r"(C\d\d)-", next((n for n, _ in docs), ""))
             with LOCK:
-                cid = m.group(1) if m else f"C{26 + sum(1 for c in st['customers'] if int(c[1:]) >= 26):02d}"
+                cid = m.group(1) if m else f"C{max(int(c[1:]) for c in st['customers']) + 1:03d}"
             mode = "Claude" if extract.use_llm() else "rules"
             try:
                 rec = extract.parse_llm(cid, soc) if mode == "Claude" else extract.parse_rules(cid, soc)
@@ -139,9 +139,10 @@ def _intake(st, run, files, company, size):
                     for r in res["rows"]:
                         if r["cid"] in old and old[r["cid"]].get("ack"):
                             r.update(ack=old[r["cid"]]["ack"], band_before=r["band"], band=old[r["cid"]]["band"])
-                    res["signal"] = inc.get("signal")
+                    res["signal"], res["attack"], res["kev"] = inc.get("signal"), inc.get("attack"), inc.get("kev", [])
                     st["result"] = res
-                    st["on_change"]()
+                    if hit and not any(a["cid"] == cid for a in st.get("alerts", [])):
+                        st["alerts"] = st.get("alerts", []) + make_alerts(st, {**res, "rows": [hit]})
             if hit:
                 s.done(f"Open incident: {inc['vendor'].split(' (')[0]}. {hit['failed']} of {len(hit['duties'])} duties failed. "
                        f"Priority {hit['band']} (score {hit['score']}). Alert updated.",
@@ -152,8 +153,14 @@ def _intake(st, run, files, company, size):
             with LOCK:
                 st["customers"][cid] = c
             st["log"](f"Intake: {c['name']} added to the book ({len(c['vendors'])} vendors, {len(c['controls'])} controls).")
-            s.done(f"Customer {cid} is live in the book and watched for vendor incidents")
-        run["summary"] = {"cid": cid, "name": c["name"], "flag": hit and hit["band"]}
+            s.done(f"Customer {cid} is live in the book. Reply sent: File received. {len(engine.customer_gaps(c))} gaps found.")
+        gaps = engine.customer_gaps(c)
+        run["summary"] = {"cid": cid, "name": c["name"], "flag": hit and hit["band"], "gaps": gaps,
+                          "reply": f"File received. {len(gaps)} gap{'s' * (len(gaps) != 1)} found."}
+        if st.get("autoplay") and not st.get("result") and not st["news_queue"]:
+            title, text = engine.NOTICES["drift"]
+            st["news_queue"].append({"at": time.time() + st["autoplay"], "title": title, "text": text, "source": "Vendor news feed (replay)"})
+            st["log"](f"Demo: Drift news notice queued for replay in {st['autoplay']}s.")
         run["status"] = "warn" if hit and hit["band"] == "Urgent" else "done"
     except Exception as e:
         run["status"], run["summary"] = "failed", {"error": str(e)}
@@ -162,51 +169,85 @@ def _intake(st, run, files, company, size):
 
 # ---------- incident ----------
 
-INCIDENT_STEPS = [("signal", "Signal received"), ("vendor", "Identify vendor"), ("duties", "Load vendor's customer duties"),
-                  ("exposed", "Find exposed customers"), ("check", "Check each customer's duties"),
-                  ("rank", "Rank by priority"), ("severity", "Check severity feeds"), ("alert", "Draft alert for approval")]
+INCIDENT_STEPS = [("signal", "Breach detected"), ("vendor", "Pull out vendor and attack path"),
+                  ("duties", "Load vendor's customer duties"), ("exposed", "Check every customer file, Crustdata and shared pool"),
+                  ("check", "Duty check"), ("rank", "Rank customers"), ("severity", "Check severity feeds"),
+                  ("alert", "Send alerts")]
 
 
-def start_incident(st, query, source):
-    run = new_run("incident", query, INCIDENT_STEPS)
-    threading.Thread(target=_incident, args=(st, run, query, source), daemon=True).start()
+def start_incident(st, text, source):
+    run = new_run("incident", text[:60], INCIDENT_STEPS)
+    threading.Thread(target=_incident, args=(st, run, text, source), daemon=True).start()
     return run
 
 
-def _incident(st, run, query, source):
+def _route(r):
+    """Likely + Urgent -> Slack to CISO, CEO, CTO. Likely + Watch -> email update. Mentioned -> underwriter first."""
+    if r["band"] not in ("Urgent", "Watch"):
+        return None
+    if r["label"] == "Likely":
+        if r["band"] == "Urgent":
+            return {"route": "auto", "channel": "Slack", "to": "CISO, CEO, CTO", "status": "sent"}
+        return {"route": "auto", "channel": "Email", "to": "CISO", "status": "sent"}
+    return {"route": "review", "channel": "Slack", "to": "Underwriter first", "status": "waiting for underwriter"}
+
+
+def make_alerts(st, res):
+    from . import slack
+    alerts = []
+    for r in res["rows"]:
+        rt = _route(r)
+        if not rt:
+            continue
+        a = {"id": r["cid"] + "-" + res["vendor"][:4], "cid": r["cid"], "name": r["name"], "band": r["band"],
+             "label": r["label"], "vendor": res["vendor"], "t": time.strftime("%H:%M"), "failed": r["failed"],
+             "duties": len(r["duties"]), "fix": r["fix"], "attack": res.get("attack", ""), **rt}
+        if rt["route"] == "auto" and rt["channel"] == "Slack":
+            a["delivery"] = slack.send(slack.customer_alert(a, st["base_url"]))
+        alerts.append(a)
+    if alerts:
+        slack.send(slack.underwriter_copy(res, alerts, st["base_url"]))
+    return alerts
+
+
+def _incident(st, run, text, source):
     try:
         with Step(run, "signal") as s:
-            s.done(f"“{query}” from {source}")
+            s.done(f"{source}: “{text[:140]}{'…' if len(text) > 140 else ''}”")
         with Step(run, "vendor") as s:
-            v = engine.resolve_vendor(query)
+            v = engine.find_vendor_in_text(text)
             if not v:
-                s.done("No customer file or duty list names this vendor. No alert sent (no false alarm).", "done")
+                s.done("No vendor in the book matches this notice. No alert sent (no false alarm).")
                 for x in run["steps"][2:]:
                     x["status"] = "skipped"
                 run["status"], run["summary"] = "done", {"known": False}
-                st["log"](f"Signal '{query}': vendor not in the book. No alert.")
+                st["log"](f"Notice from {source}: no vendor in the book. No alert.")
                 return
-            s.done(f"{v} · {engine.VENDORS[v]['category']}")
-        run["title"] = v.split(" (")[0]
+            path = engine.attack_path(v, text)
+            s.done(f"{v.split(' (')[0]} · attack path: {path}")
+        run["title"] = v.split(" (")[0] + " breach"
         with Step(run, "duties") as s:
             d = engine.VENDORS[v]["customer_duties"]
-            s.done(f"{len(d)} duties from the vendor's own SOC 2 (complementary user entity controls)")
+            s.done(f"{len(d)} duties from {v.split(' (')[0]}'s own SOC 2")
         with LOCK:
             cust = dict(st["customers"])
         with Step(run, "exposed") as s:
             vmap = engine.vendor_map(cust)
-            hits = {h["cid"] for h in vmap.get(v, [])}
-            own = {h["cid"] for h in vmap.get(v, []) if h["source"] == "customer file"}
-            s.done(f"{len(hits)} of {len(cust)} customers · {len(own)} from their own files, "
-                   f"{len(hits - own)} only from public signals (Crustdata)")
+            hits = vmap.get(v, [])
+            own = {h["cid"] for h in hits if h["source"] == "customer file"}
+            jobs = {h["cid"] for h in hits if "job post" in h["source"]}
+            pool = {h["cid"] for h in hits if "pool" in h["source"]}
+            s.done(f"{len(cust)} files read · {len(own)} list {v.split(' (')[0]} · {len(jobs)} found in job posts · "
+                   f"{len(pool)} in the shared pool · {len({h['cid'] for h in hits})} exposed")
         with Step(run, "check") as s:
             res = engine.run_trigger(cust, v, llm=extract.use_llm())
-            f = sum(r["failed"] for r in res["rows"])
-            s.done(f"{sum(len(r['duties']) for r in res['rows'])} duty checks · {f} failed · "
+            res["attack"] = path
+            lk = sum(r["label"] == "Likely" for r in res["rows"])
+            s.done(f"{lk} Likely, {res['exposed'] - lk} Mentioned · {sum(r['failed'] for r in res['rows'])} duties failed, "
                    f"{sum(r['not_evidenced'] for r in res['rows'])} not evidenced")
         with Step(run, "rank") as s:
-            s.done(f"{res['urgent']} urgent · {sum(r['band'] == 'Watch' for r in res['rows'])} watch · "
-                   f"{sum(r['band'] == 'Low' for r in res['rows'])} low", "warn" if res["urgent"] else "done")
+            s.done(f"{res['urgent']} Urgent · {sum(r['band'] == 'Watch' for r in res['rows'])} Watch · "
+                   f"{sum(r['band'] == 'Low' for r in res['rows'])} Low", "warn" if res["urgent"] else "done")
         with Step(run, "severity") as s:
             term = "moveit" if "moveit" in v.lower() else v.split(" (")[0].split()[0]
             try:
@@ -215,16 +256,60 @@ def _incident(st, run, query, source):
                 kev = []
             res["kev"] = kev
             s.done(f"CISA KEV: {len(kev)} known exploited CVE{'s' * (len(kev) != 1)}"
-                   + (f" · {kev[0]['cve']}" if kev else " · no CVE (account or token breach)"))
+                   + (f" · {kev[0]['cve']}" if kev else " · none (token breach, not a software flaw)"))
         with Step(run, "alert") as s:
-            res["signal"] = {"source": source, "query": query, "t": time.strftime("%H:%M")}
+            res["signal"] = {"source": source, "text": text, "t": time.strftime("%H:%M")}
+            alerts = make_alerts(st, res)
             with LOCK:
-                st["result"] = res
-                st["on_change"]()
-            s.done("Slack red alert drafted · waiting for underwriter approval")
-        st["log"](f"Incident '{v}' ({source}): {res['exposed']} exposed, {res['urgent']} urgent. Alert waiting for approval.")
+                st["result"], st["alerts"] = res, alerts
+            auto = [a for a in alerts if a["route"] == "auto"]
+            rev = [a for a in alerts if a["route"] == "review"]
+            s.done(f"{sum(a['channel'] == 'Slack' for a in auto)} sent on Slack to CISO, CEO, CTO · "
+                   f"{sum(a['channel'] == 'Email' for a in auto)} email updates · {len(rev)} waiting for the underwriter · "
+                   f"underwriter copied on all {len(alerts)}")
+        st["log"](f"{v.split(' (')[0]} breach ({source}): {res['exposed']} exposed, {res['urgent']} urgent, "
+                  f"{len(auto)} alerts sent automatically, {len(rev)} for review.")
         run["summary"] = {"known": True, "vendor": v, "exposed": res["exposed"], "urgent": res["urgent"]}
         run["status"] = "warn" if res["urgent"] else "done"
     except Exception as e:
+        import traceback
+        traceback.print_exc()
         run["status"], run["summary"] = "failed", {"error": str(e)}
     run["ms"] = int((time.time() - run["t0"]) * 1000)
+
+
+# ---------- watcher: detection runs by itself ----------
+
+def watcher(st):
+    """Every few seconds: replay queued news notices when due, and check the CISA list for book vendors."""
+    seen_kev = None
+    while True:
+        time.sleep(3)
+        try:
+            due = [n for n in st["news_queue"] if n["at"] <= time.time()]
+            for n in due:
+                st["news_queue"].remove(n)
+                st["log"](f"Watcher picked up: {n['title']}")
+                start_incident(st, n["title"] + ". " + n["text"], n["source"])
+            if time.time() - st.get("kev_checked", 0) > 600:
+                st["kev_checked"] = time.time()
+                try:
+                    import requests
+                    for url in feeds.KEV_URLS:
+                        try:
+                            j = requests.get(url, timeout=15).json()
+                            break
+                        except Exception:
+                            j = None
+                    if j:
+                        ids = {x["cveID"] for x in j["vulnerabilities"]}
+                        new = ids - seen_kev if seen_kev is not None else set()
+                        seen_kev = ids
+                        st["kev_status"] = f"{len(ids):,} entries, checked {time.strftime('%H:%M')}"
+                        for x in j["vulnerabilities"]:
+                            if x["cveID"] in new and engine.find_vendor_in_text(x["vendorProject"] + " " + x["product"]):
+                                start_incident(st, f"{x['vendorProject']} {x['product']}: {x['vulnerabilityName']}", "CISA KEV")
+                except Exception as e:
+                    st["kev_status"] = f"unavailable ({type(e).__name__})"
+        except Exception as e:
+            print("[watcher]", e)

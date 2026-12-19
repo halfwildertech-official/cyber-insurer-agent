@@ -37,3 +37,37 @@ def send(payload: dict) -> dict:
         return {"sent": r.ok, "status": r.status_code, "body": r.text[:200]}
     except Exception as e:
         return {"sent": False, "reason": str(e)}
+
+
+def customer_alert(a: dict, base_url: str) -> dict:
+    v = a["vendor"].split(" (")[0]
+    fix = "\n".join(f"• {f}" for f in a["fix"][:3]) or "• No open duties"
+    return {"text": f"Action needed: {v} breach affects {a['name']}",
+            "blocks": [
+                {"type": "header", "text": {"type": "plain_text", "text": f"🚨 {v} breach: action needed at {a['name']}"}},
+                {"type": "section", "text": {"type": "mrkdwn", "text":
+                    f"*To:* {a['to']} of {a['name']}\n*Attack path:* {a['attack']}\n"
+                    f"{a['failed']} of {a['duties']} of {v}'s customer duties are not done in your last SOC 2. Please do these now:\n{fix}"}},
+                {"type": "actions", "elements": [
+                    {"type": "button", "style": "primary", "text": {"type": "plain_text", "text": "Fixed (attach proof)"},
+                     "url": f"{base_url}/portal?c={a['cid']}"},
+                    {"type": "button", "text": {"type": "plain_text", "text": "Need help"}, "url": f"{base_url}/portal?c={a['cid']}"}]},
+                {"type": "context", "elements": [{"type": "mrkdwn", "text": "Sent automatically by your insurer's agent · synthetic demo data"}]}]}
+
+
+def underwriter_copy(res: dict, alerts: list, base_url: str) -> dict:
+    v = res["vendor"].split(" (")[0]
+    auto = [a for a in alerts if a["route"] == "auto"]
+    rev = [a for a in alerts if a["route"] == "review"]
+    lines = "\n".join(f"{'🔴' if a['band'] == 'Urgent' else '🟠'} *{a['name']}* · {a['label']} · {a['channel']} to {a['to']}"
+                      for a in alerts[:8])
+    return {"text": f"Copy: {v} breach, {len(alerts)} alerts",
+            "blocks": [
+                {"type": "header", "text": {"type": "plain_text", "text": f"Underwriter copy: {v} breach"}},
+                {"type": "section", "text": {"type": "mrkdwn", "text":
+                    f"{res['exposed']} of {res['book_size']} customers exposed. {len(auto)} alerts sent automatically, "
+                    f"{len(rev)} need your review.\n{lines}"}},
+                {"type": "actions", "elements": [
+                    {"type": "button", "text": {"type": "plain_text", "text": "Book a call"}, "url": f"{base_url}/#incidents"},
+                    {"type": "button", "text": {"type": "plain_text", "text": "Send correction"}, "url": f"{base_url}/#incidents"},
+                    {"type": "button", "style": "primary", "text": {"type": "plain_text", "text": "Review waiting alerts"}, "url": f"{base_url}/#incidents"}]}]}

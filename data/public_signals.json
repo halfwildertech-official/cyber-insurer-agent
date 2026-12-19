@@ -1,6 +1,29 @@
 {
-  "_note": "SIMULATED for the synthetic portfolio. In production this comes from Crustdata job posts and tech data for each customer's real domain.",
-  "C01": [{"vendor": "Salesloft (incl. Drift)", "source": "job post (simulated)", "quote": "SDRs run sequences in Salesloft and log activity to Salesforce."}],
-  "C14": [{"vendor": "Salesloft (incl. Drift)", "source": "job post (simulated)", "quote": "Experience with Salesloft cadences required; you'll own our Drift chat playbooks."}],
-  "C17": [{"vendor": "Salesloft (incl. Drift)", "source": "job post (simulated)", "quote": "Tools: Salesforce, Salesloft, ZoomInfo."}]
+ "_note": "SIMULATED for the synthetic portfolio. In production this comes from Crustdata job posts and tech data for each customer's real domain.",
+ "C01": [
+  {
+   "vendor": "Salesloft (incl. Drift)",
+   "source": "job post (simulated)",
+   "quote": "SDRs run sequences in Salesloft and log activity to Salesforce."
+  }
+ ],
+ "C14": [
+  {
+   "vendor": "Salesloft (incl. Drift)",
+   "source": "job post (simulated)",
+   "quote": "Experience with Salesloft cadences required; you'll own our Drift chat playbooks."
+  },
+  {
+   "vendor": "Salesloft (incl. Drift)",
+   "source": "shared pool (anonymised, simulated)",
+   "quote": "Renewal questionnaire from a peer broker: 'Website chat runs on Drift and syncs leads to Salesforce.'"
+  }
+ ],
+ "C17": [
+  {
+   "vendor": "Salesloft (incl. Drift)",
+   "source": "job post (simulated)",
+   "quote": "Tools: Salesforce, Salesloft, ZoomInfo."
+  }
+ ]
 }

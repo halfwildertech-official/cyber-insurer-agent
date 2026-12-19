@@ -70,6 +70,9 @@ async function tick() {
   try {
     const [runs, state] = await Promise.all([api("/api/runs"), api("/api/state")]);
     const wasRunning = S.runs.some((r) => r.status === "running");
+    if (runs[0] && S.runs[0] && runs[0].id !== S.runs[0].id) S.selRun = runs[0].id;
+    if (runs[0] && runs[0].kind === "incident" && runs[0].status === "running" && S.autoJump !== runs[0].id) { S.autoJump = runs[0].id; S.selRun = runs[0].id; if (S.view !== "intake") location.hash = "#intake"; }
+    if (S.autoJump && runs[0]?.id === S.autoJump && runs[0].status !== "running" && S.jumped !== S.autoJump) { S.jumped = S.autoJump; setTimeout(() => (location.hash = "#incidents"), 1500); }
     S.runs = runs; S.state = state;
     const running = runs.some((r) => r.status === "running");
     if (wasRunning && !running) await refreshBook();
@@ -83,6 +86,9 @@ function render() {
   if (!S.book) return;
   const res = S.state.result;
   $("#modeLabel").textContent = S.book.mode;
+  const due = S.state.news_due;
+  $("#watchChip").textContent = due != null ? `News notice arriving in ${due}s` : `Watching vendor news · CISA KEV`;
+  $("#watchChip").className = "badge " + (due != null ? "b-amber" : "b-green");
   $("#navCust").textContent = S.book.customers.length;
   const active = S.runs.filter((r) => r.status === "running").length;
   $("#navIntake").innerHTML = active ? `<span class="badge b-blue plain">${active}</span>` : "";
@@ -149,11 +155,11 @@ function renderIntake() {
     : `<div class="empty"><strong>Nothing selected</strong>Runs appear here with every step as it happens.</div>`;
   $("#chosen").innerHTML = S.files.map((f) => `<span class="filechip">${ic("file", 14)}${esc(f.name)} <span class="muted">${Math.max(1, Math.round(f.size / 1024))} KB</span></span>`).join("");
   $("#submitBtn").disabled = !S.files.length;
-  if (S.book.holdout) $("#sampleDl").href = "/samples/" + S.book.holdout;
+  if (S.book.holdout) { $("#sampleDl").href = "/samples/" + S.book.holdout; $("#portalLink").href = "/portal?c=" + S.book.holdout_id; }
 }
 
 function renderIncidents() {
-  const res = S.state.result, alert = S.state.alert;
+  const res = S.state.result;
   $("#incBody").hidden = !res;
   $("#incEmpty").innerHTML = res ? "" : `<div class="card"><div class="empty"><strong>No open incident</strong>When a vendor breach signal arrives, the agent finds every exposed customer and checks their duties. Try “Salesloft Drift” in the top bar.</div></div>`;
   if (!res) return;
@@ -162,34 +168,44 @@ function renderIncidents() {
   $("#incHead").innerHTML = `<div class="inc-head">
     <div class="inc-icon">${ic("alert", 22)}</div>
     <div><h2>${esc(short(res.vendor))} breach</h2>
-      <div class="muted" style="font-size:var(--fs-sm)">${esc(res.category)} · ${esc(res.signal?.source || "")} at ${esc(res.signal?.t || "")} ·
-      ${res.kev?.length ? `<span class="badge b-red plain">CISA KEV ${esc(res.kev[0].cve)}</span>` : "No CVE: account or token breach"}</div></div>
+      <div class="muted" style="font-size:var(--fs-sm)">${esc(res.category)} · detected from ${esc(res.signal?.source || "")} at ${esc(res.signal?.t || "")} ·
+      ${res.kev?.length ? `<span class="badge b-red plain">CISA KEV ${esc(res.kev[0].cve)}</span>` : "no CVE"}</div>
+      <div style="margin-top:6px;font-size:var(--fs-sm)">Attack path: <span class="path">${esc(res.attack || "")}</span></div></div>
     <div class="inc-stats"><div><b>${res.exposed}</b><span>exposed of ${res.book_size}</span></div><div><b style="color:var(--red)">${urgent}</b><span>urgent</span></div><div><b style="color:var(--green)">${resolved}</b><span>resolved</span></div></div></div>`;
 
-  $("#incTable").innerHTML = `<thead><tr><th>Customer</th><th>Exposure</th><th>Duties</th><th>Score</th><th>Priority</th><th>Reply</th></tr></thead><tbody>
-    ${res.rows.map((r) => `<tr class="click" data-cid="${r.cid}">
+  $("#incTable").innerHTML = `<thead><tr><th>Customer</th><th>Exposure</th><th>Duties</th><th>Score</th><th>Priority</th><th>Alert and reply</th></tr></thead><tbody>
+    ${res.rows.slice(0, S.showAll ? 999 : 25).map((r) => `<tr class="click ${r.band === "Resolved" ? "resolved" : ""}" data-cid="${r.cid}">
       <td><div class="cell-title">${esc(r.name)}</div><div class="cell-sub">${esc(r.industry)} · ${r.records_held.toLocaleString()} records</div></td>
       <td><span class="badge ${r.label === "Likely" ? "" : "b-blue"} plain">${r.label}</span>${r.undeclared_vendor ? `<div class="cell-sub">Not declared</div>` : ""}</td>
       <td class="num" style="white-space:nowrap">${r.failed ? `<span style="color:var(--red);font-weight:500">${r.failed} failed</span>` : `<span class="muted">0 failed</span>`}<div class="cell-sub">${r.not_evidenced} missing of ${r.duties.length}</div></td>
       <td><div class="score ${r.band === "Urgent" ? "u" : r.band === "Watch" ? "w" : ""}"><span class="bar"><i style="width:${Math.min(100, r.score)}%"></i></span><b>${r.score}</b></div></td>
       <td>${band(r.band)}</td>
-      <td class="cell-sub">${r.ack ? esc(r.ack.status) + " · " + esc(r.ack.t) : "Waiting"}</td></tr>`).join("")}</tbody>`;
+      <td class="cell-sub">${r.ack ? `<b style="color:var(--green)">Replied ${esc(r.ack.status)}</b> · ${esc(r.ack.t)}${r.ack.proof ? "<br>proof attached" : ""}` : alertLabel(r.cid)}</td></tr>`).join("")}</tbody>
+    ${res.rows.length > 25 && !S.showAll ? `<tbody><tr><td colspan="6" style="text-align:center"><button class="btn btn-sm" id="showAll">Show all ${res.rows.length}</button></td></tr></tbody>` : ""}`;
 
-  const p = alert?.payload, ur = res.rows.filter((r) => r.band === "Urgent");
-  const sent = alert && alert.status !== "pending approval";
-  $("#alertCard").innerHTML = `<div class="card-head"><h2>Slack alert</h2><span class="right">${alert ? `<span class="badge ${sent ? "b-green" : "b-amber"}">${sent ? esc(alert.status) : "Needs approval"}</span>` : ""}</span></div>
-    <div class="card-body stack">
-      <div class="msg"><div class="who"><span class="av">${ic("shield", 14)}</span>Vendor Exposure <span class="muted" style="font-weight:400">${esc(alert?.t || "")}</span></div>
-        <h4>${esc(short(res.vendor))} breach: ${ur.length} urgent customer${ur.length === 1 ? "" : "s"}</h4>
-        <div>${res.exposed} of ${res.book_size} insured customers depend on ${esc(short(res.vendor))}. Not done their side of the vendor's security duties:</div>
-        <ul>${ur.slice(0, 5).map((r) => `<li><b>${esc(r.name)}</b>: ${r.failed} of ${r.duties.length} duties failed${r.undeclared_vendor ? ", vendor not declared" : ""}</li>`).join("") || "<li>No urgent customers</li>"}</ul>
-        <div class="ctx">Buttons in Slack: Open exposure report · Mark fixed / need help</div></div>
-      ${alert?.updated && !sent ? `<div class="note">Updated after new information. Approve again to send the new version.</div>` : ""}
-      <button class="btn ${sent ? "" : "btn-primary"}" id="approveBtn" ${sent ? "disabled" : ""}>${ic("message")}${sent ? "Sent" : "Approve and send"}</button>
-      <div class="note">Nothing goes out until an underwriter approves.</div></div>`;
+  const al = S.state.alerts || [], wait = al.filter((x) => x.status === "waiting for underwriter"), sentA = al.filter((x) => x.status === "sent");
+  const tab = S.inboxTab || (wait.length ? "wait" : "sent");
+  const item = (x) => `<div class="inbox-item"><div class="row"><b>${esc(x.name)}</b>${band(x.band)}<span class="badge plain">${esc(x.label)}</span><span class="spacer"></span><span class="cell-sub">${esc(x.t)}</span></div>
+      <div class="cell-sub wrap">${x.status === "sent" ? `${esc(x.channel)} to ${esc(x.to)}${x.approved_by ? " · approved by you" : " · sent automatically"}` : "Mentioned only: check before it goes to the customer"} · ${x.failed} of ${x.duties} duties failed</div>
+      ${x.reply ? `<div class="cell-sub" style="color:var(--green)">Customer replied: ${esc(x.reply.status)}${x.reply.proof ? " (proof attached)" : ""}</div>` : ""}
+      ${x.correction ? `<div class="cell-sub">Correction sent: ${esc(x.correction)}</div>` : ""}
+      <div class="acts">${x.status === "waiting for underwriter" ? `<button class="btn btn-sm btn-primary" data-al="approve" data-id="${x.id}">Approve and send</button>` : ""}
+        <button class="btn btn-sm" data-al="call" data-id="${x.id}" ${x.call ? "disabled" : ""}>${x.call ? esc(x.call) : "Book a call"}</button>
+        <button class="btn btn-sm" data-al="correction" data-id="${x.id}">Send correction</button></div></div>`;
+  $("#inbox").innerHTML = `<div class="card-head"><h2>Underwriter inbox</h2><span class="right">${wait.length ? `<button class="btn btn-sm" id="approveAll">Approve all ${wait.length}</button>` : ""}</span></div>
+    <div class="tabs"><button class="tab" data-tab="wait" aria-selected="${tab === "wait"}">Needs you (${wait.length})</button><button class="tab" data-tab="sent" aria-selected="${tab === "sent"}">Copies of sent alerts (${sentA.length})</button></div>
+    <div class="scroll" style="max-height:520px">${(tab === "wait" ? wait : sentA).map(item).join("") || `<div class="empty">Nothing here.</div>`}</div>
+    <div class="card-body note" style="border-top:1px solid var(--border)">Likely + Urgent go straight to the customer's CISO, CEO and CTO on Slack. Likely + Watch go by email. Mentioned waits for you.</div>`;
 
   const run = S.runs.find((r) => r.kind === "incident" && r.summary?.vendor === res.vendor) || S.runs.find((r) => r.kind === "incident");
   $("#incRun").innerHTML = run ? `<div class="card-head"><h2>How the agent got here</h2><span class="right">${runBadge(run)}</span></div>${stepsHtml(run)}` : "";
+}
+
+function alertLabel(cid) {
+  const a = (S.state.alerts || []).find((x) => x.cid === cid);
+  if (!a) return "—";
+  if (a.status === "waiting for underwriter") return `<span style="color:var(--amber)">Waiting for you</span>`;
+  return `${esc(a.channel)} · ${a.channel === "Slack" ? "CISO, CEO, CTO" : esc(a.to)}`;
 }
 
 function renderCustomers() {
@@ -215,16 +231,17 @@ async function loadMarket() {
 }
 function renderMarket() {
   const v = S.state.result?.vendor || "Salesloft (incl. Drift)", d = S.outside[v];
-  $("#mkTitle").textContent = `Companies outside the book using ${short(v)}`;
+  $("#mkTitle").textContent = `Free exposure-check offers: companies outside the book using ${short(v)}`;
   if (!d) { $("#mkBody").innerHTML = `<div class="empty">Loading…</div>`; return; }
   const victims = d.companies.filter((c) => c.later_named_victim).length;
   $("#mkSub").textContent = `${d.source} · ${(d.total_posts || 0).toLocaleString()} job posts`;
   $("#mkBody").innerHTML = d.companies.length ? `
     ${victims ? `<div class="card-body" style="border-bottom:1px solid var(--border)"><span class="badge b-red">${victims} of these were later publicly named as victims</span></div>` : ""}
-    <div class="scroll" style="max-height:620px"><table class="table"><thead><tr><th>Company</th><th class="r">Job posts naming ${esc(short(v))}</th><th>Public record</th><th></th></tr></thead><tbody>
+    <div class="scroll" style="max-height:620px"><table class="table"><thead><tr><th>Company</th><th class="r">Job posts naming ${esc(short(v))}</th><th>Public record</th><th>Offer</th><th></th></tr></thead><tbody>
     ${d.companies.map((c) => `<tr><td><div class="cell-title">${esc(c.name)}</div><div class="cell-sub">${esc(c.domain)}</div></td><td class="r num">${c.posts}</td>
       <td>${c.later_named_victim ? `<span class="badge b-red">${esc(c.later_named_victim)}</span>` : `<span class="muted">—</span>`}</td>
-      <td class="r"><button class="btn btn-sm" data-outreach="${esc(c.name)}">Draft outreach</button></td></tr>`).join("")}</tbody></table></div>`
+      <td>${(S.state.outreach || {})[c.name] ? `<span class="badge b-green">Approved, queued</span>` : `<span class="badge plain">Draft ready</span>`}</td>
+      <td class="r"><button class="btn btn-sm" data-outreach="${esc(c.name)}">Review</button></td></tr>`).join("")}</tbody></table></div>`
     : `<div class="empty">No market data for this vendor.</div>`;
 }
 
@@ -245,10 +262,10 @@ function customerDrawer(cid) {
       <div><p class="section-title">Why they are exposed</p><div class="stack" style="gap:var(--s2)">${r.evidence.map((e) => `<div class="quote">${esc(e.quote)}<div class="cell-sub">${esc(e.source)}</div></div>`).join("")}</div></div>
       <div><p class="section-title">Vendor duties</p><div class="stack" style="gap:var(--s2)">${r.duties.map((d) => `<div class="duty"><div class="top-line"><span class="mono muted">${esc(d.id)}</span><span class="spacer"></span><span class="badge ${RES[d.result] || ""}">${esc(d.result)}</span></div><div>${esc(d.text)}</div><div class="cell-sub">${esc(d.evidence)}</div></div>`).join("")}</div></div>
       ${r.fix.length ? `<div><p class="section-title">What to fix</p><ol style="margin:0;padding-left:18px">${r.fix.map((f) => `<li>${esc(f)}</li>`).join("")}</ol></div>` : ""}
-      ${r.ack ? `<div><p class="section-title">Customer reply</p><div>${esc(r.ack.status)} at ${esc(r.ack.t)}</div></div>` : ""}
+      ${r.ack ? `<div><p class="section-title">Customer reply</p><div>${esc(r.ack.status)} at ${esc(r.ack.t)}${r.ack.proof ? ` · proof: ${esc(r.ack.proof)}` : ""}</div></div>` : ""}
     </div>
-    <div class="drawer-foot"><span class="note" style="align-self:center">Record the customer's reply</span><span class="spacer"></span>
-      <button class="btn" data-ack="need help">Need help</button><button class="btn" data-ack="not affected">Not affected</button><button class="btn btn-primary" data-ack="fixed">Fixed</button></div>`);
+    <div class="drawer-foot"><span class="note" style="align-self:center">${esc(alertLabel(cid).replace(/<[^>]+>/g, ""))}</span><span class="spacer"></span>
+      ${(S.state.alerts || []).find((x) => x.cid === cid) ? `<button class="btn" data-al="correction" data-id="${(S.state.alerts || []).find((x) => x.cid === cid).id}">Send correction</button><button class="btn btn-primary" data-al="call" data-id="${(S.state.alerts || []).find((x) => x.cid === cid).id}">Book a call</button>` : ""}</div>`);
   $("#drawer").dataset.cid = cid;
 }
 
@@ -257,27 +274,40 @@ async function outreachDrawer(company) {
   const d = await api(`/api/outreach?company=${encodeURIComponent(company)}&vendor=${encodeURIComponent(v)}`);
   openDrawer(`<div class="drawer-head"><div><h3>Outreach to ${esc(company)}</h3><div class="muted" style="font-size:var(--fs-sm)">Not a customer · draft only</div></div><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-close aria-label="Close">${ic("x")}</button></div>
     <div class="drawer-body"><pre class="draft">${esc(d.draft)}</pre><div class="note">Based only on public job listings. Nothing is sent without approval.</div></div>
-    <div class="drawer-foot"><span class="spacer"></span><button class="btn" data-close>Cancel</button><button class="btn btn-primary" data-approve-outreach>Approve draft</button></div>`);
+    <div class="drawer-foot"><span class="spacer"></span><button class="btn" data-close>Cancel</button><button class="btn btn-primary" data-approve-outreach="${esc(company)}">Approve and send</button></div>`);
 }
 
 // ---------- events ----------
 document.addEventListener("click", async (e) => {
-  const t = e.target.closest("[data-run],[data-cid],[data-ack],[data-close],[data-outreach],[data-approve-outreach],#approveBtn");
+  const t = e.target.closest("[data-run],[data-cid],[data-close],[data-outreach],[data-approve-outreach],[data-al],[data-tab],#approveAll,#showAll");
   if (!t) return;
+  if (t.dataset.al) {
+    if (t.dataset.al === "correction") {
+      const a = S.state.alerts.find((x) => x.id === t.dataset.id);
+      openDrawer(`<div class="drawer-head"><div><h3>Send correction to ${esc(a.name)}</h3><div class="muted" style="font-size:var(--fs-sm)">Goes to the same people as the alert</div></div><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-close aria-label="Close">${ic("x")}</button></div>
+        <div class="drawer-body"><label class="field">Message<textarea class="input" id="corrNote" rows="5" style="height:auto;padding:var(--s3)">Update: our records show you completed the token rotation duty. Please ignore that item.</textarea></label></div>
+        <div class="drawer-foot"><span class="spacer"></span><button class="btn" data-close>Cancel</button><button class="btn btn-primary" data-al="sendcorr" data-id="${a.id}">Send correction</button></div>`);
+      return;
+    } else if (t.dataset.al === "sendcorr") {
+      await post(`/api/alerts/${t.dataset.id}/correction`, { note: $("#corrNote").value }); closeDrawer(); toast("Correction sent");
+    } else { await post(`/api/alerts/${t.dataset.id}/${t.dataset.al}`); toast(t.dataset.al === "call" ? "Call booked" : "Approved and sent"); }
+    return tick0();
+  }
+  if (t.dataset.tab) { S.inboxTab = t.dataset.tab; return render(); }
+  if (t.id === "approveAll") { for (const x of S.state.alerts.filter((x) => x.status === "waiting for underwriter")) await post(`/api/alerts/${x.id}/approve`); toast("All approved and sent"); return tick0(); }
+  if (t.id === "showAll") { S.showAll = true; return render(); }
   if (t.dataset.run) { S.selRun = t.dataset.run; render(); }
   else if (t.dataset.cid && !t.closest(".drawer")) customerDrawer(t.dataset.cid);
-  else if (t.dataset.ack) { await post("/api/ack", { cid: $("#drawer").dataset.cid, status: t.dataset.ack }); closeDrawer(); toast(`Reply recorded: ${t.dataset.ack}`); tick0(); }
   else if (t.hasAttribute("data-close")) closeDrawer();
   else if (t.dataset.outreach) outreachDrawer(t.dataset.outreach);
-  else if (t.hasAttribute("data-approve-outreach")) { closeDrawer(); toast("Outreach approved. Queued for sending."); }
-  else if (t.id === "approveBtn") { const a = await post("/api/approve"); toast(a.status === "sent" ? "Alert sent to Slack" : "Approved. Slack not configured, so shown as preview."); tick0(); }
+  else if (t.hasAttribute("data-approve-outreach")) { await post("/api/outreach/approve", { company: t.dataset.approveOutreach }); closeDrawer(); toast("Outreach approved and queued"); tick0(); }
 });
 async function tick0() { S.state = await api("/api/state"); S.runs = await api("/api/runs"); render(); }
 
 async function runSignal() {
-  const v = $("#signalInput").value.trim() || "Salesloft Drift";
-  const { run } = await post("/api/signal", { vendor: v, source: "Breach signal" });
-  S.selRun = run; location.hash = "#intake"; toast(`Running breach signal: ${v}`); tick0();
+  const v = $("#signalInput").value.trim() || "Salesloft Drift breached";
+  const { run } = await post("/api/signal", { text: v, source: "Typed notice" });
+  S.selRun = run; location.hash = "#intake"; toast(`Checking: ${v}`); tick0();
 }
 $("#signalBtn").onclick = runSignal;
 $("#signalInput").addEventListener("keydown", (e) => e.key === "Enter" && runSignal());
@@ -292,7 +322,6 @@ $("#submitBtn").onclick = async () => {
   const { run } = await api("/api/intake", { method: "POST", body: fd });
   S.selRun = run; S.files = []; fin.value = ""; toast("Intake started"); tick0();
 };
-$("#sampleBtn").onclick = async () => { const { run } = await post("/api/intake/sample"); S.selRun = run; toast("Sample pack submitted"); tick0(); };
 $("#resetBtn").onclick = async () => { await post("/api/reset"); S.selRun = null; S.outside = {}; await refreshBook(); await tick0(); toast("Demo reset"); };
 
 (async () => {

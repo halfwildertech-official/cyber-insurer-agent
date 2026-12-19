@@ -61,7 +61,7 @@ button, input { font: inherit; }
 .grid { display: grid; gap: var(--s4); }
 .g4 { grid-template-columns: repeat(4, 1fr); }
 .g2 { grid-template-columns: 1fr 1fr; }
-.g-main { grid-template-columns: minmax(0, 1fr) 340px; align-items: start; }
+.g-main { grid-template-columns: minmax(0, 1fr) 320px; align-items: start; }
 .g-runs { grid-template-columns: 320px minmax(0, 1fr); align-items: start; }
 .stack { display: flex; flex-direction: column; gap: var(--s4); }
 .row { display: flex; align-items: center; gap: var(--s2); }
@@ -125,7 +125,7 @@ button, input { font: inherit; }
 .scroll { max-height: 440px; overflow: auto; }
 
 /* Score bar */
-.score { display: flex; align-items: center; gap: var(--s2); min-width: 100px; }
+.score { display: flex; align-items: center; gap: var(--s2); width: 84px; }
 .score .bar { flex: 1; height: 6px; background: var(--gray-bg); border-radius: 3px; overflow: hidden; }
 .score .bar i { display: block; height: 100%; background: var(--text-3); border-radius: 3px; }
 .score.u .bar i { background: var(--red); } .score.w .bar i { background: var(--amber); }
@@ -219,3 +219,15 @@ pre.draft { white-space: pre-wrap; font: var(--fs-sm)/1.6 var(--font); backgroun
 
 #incEmpty:empty { display: none; }
 .cell-title { white-space: nowrap; }
+
+.table tbody tr.resolved td { background: var(--green-bg); }
+.table tbody tr.resolved:hover td { background: var(--green-bg); }
+.inbox-item { padding: 12px var(--s5); border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-sm); }
+.inbox-item:last-child { border-bottom: 0; }
+.inbox-item .acts { display: flex; gap: var(--s2); flex-wrap: wrap; }
+.tabs { display: flex; gap: var(--s1); padding: var(--s2) var(--s4) 0; border-bottom: 1px solid var(--border); }
+.tab { border: 0; background: none; padding: var(--s2) var(--s3); font-size: var(--fs-sm); font-weight: 500; color: var(--text-3); border-bottom: 2px solid transparent; cursor: pointer; }
+.tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+.path { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 2px 8px; font-size: var(--fs-xs); }
+
+[hidden] { display: none !important; }
