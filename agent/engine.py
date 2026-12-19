@@ -212,7 +212,7 @@ def outside_book(vendor: str) -> dict:
 
 def crustdata_live_companies(vendor: str):
     key = os.environ.get("CRUSTDATA_API_KEY")
-    if not key:
+    if not key or os.environ.get("CRUSTDATA_LIVE") != "1":
         return None
     import requests
     term = vendor.split(" (")[0]

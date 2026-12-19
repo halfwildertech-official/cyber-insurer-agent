@@ -95,9 +95,10 @@ def classify(name, text):
     return [f for f, pat in FRAMEWORKS if re.search(pat, low)] or ["Other"]
 
 
-def start_intake(app_state, files, company=""):
+def start_intake(app_state, files, company="", rules=False):
     size = sum(len(b) for _, b in files)
     run = new_run("intake", company or (files[0][0] if files else "Submission"), INTAKE_STEPS)
+    run["rules"] = rules
     threading.Thread(target=_intake, args=(app_state, run, files, company, size), daemon=True).start()
     return run
 
@@ -123,7 +124,7 @@ def _intake(st, run, files, company, size):
             m = re.match(r"(C\d+)-", next((n for n, _ in docs), ""))
             with LOCK:
                 cid = m.group(1) if m else f"C{max(int(c[1:]) for c in st['customers']) + 1:03d}"
-            mode = "Claude" if extract.use_llm() else "rules"
+            mode = "Claude" if extract.use_llm() and not run.get("rules") else "rules"
             s.log("call", "Claude claude-opus-5-5 · messages.parse → SOC2Record schema" if mode == "Claude"
                   else "Rules reader · Section III subservice vendors, Section IV control results")
             try:
@@ -158,7 +159,7 @@ def _intake(st, run, files, company, size):
             if inc and (inc["vendor"] in known or any(x["vendor"] == inc["vendor"] for x in engine.PUBLIC.get(cid, []))):
                 with LOCK:
                     st["customers"][cid] = c
-                    res = engine.run_trigger(st["customers"], inc["vendor"], llm=extract.use_llm())
+                    res = engine.run_trigger(st["customers"], inc["vendor"], llm=extract.use_llm_everywhere())
                     hit = next((r for r in res["rows"] if r["cid"] == cid), None)
                     old = {r["cid"]: r for r in inc["rows"]}
                     for r in res["rows"]:
@@ -292,7 +293,7 @@ def _incident(st, run, text, source):
             s.done(f"{len(cust)} files read · {len(own)} list {v.split(' (')[0]} · {len(jobs)} found in job posts · "
                    f"{len(pool)} in the shared pool · {len({h['cid'] for h in hits})} exposed")
         with Step(run, "check") as s:
-            res = engine.run_trigger(cust, v, llm=extract.use_llm())
+            res = engine.run_trigger(cust, v, llm=extract.use_llm_everywhere())
             res["attack"] = path
             res["explain"] = engine.explain(v, path)
             for r in [r for r in res["rows"] if r["failed"]][:4]:

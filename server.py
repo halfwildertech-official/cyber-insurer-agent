@@ -12,7 +12,23 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from agent import engine, extract, feeds, pipeline, slack
+def _load_env(path):
+    """Read KEY=value lines from .env (no extra package). Values already set in the shell win."""
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8", errors="ignore").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        v = v.split(" #")[0].strip().strip('"').strip("'")
+        if k.strip() and v and k.strip() not in os.environ:
+            os.environ[k.strip()] = v
+
+
+_load_env(Path(__file__).resolve().parent / ".env")
+
+from agent import engine, extract, feeds, pipeline, slack  # noqa: E402
 
 app = FastAPI(title="Cyber insurer agent")
 ROOT = Path(__file__).resolve().parent
@@ -146,7 +162,7 @@ def portal_sample(cid: str):
     f = next(extract.REPORTS.glob(f"{cid}-*.md"), None)
     if not f:
         raise HTTPException(404)
-    run = pipeline.start_intake(STATE, [(f.name, f.read_bytes())], "")
+    run = pipeline.start_intake(STATE, [(f.name, f.read_bytes())], "", rules=True)
     run["portal"] = cid
     log(f"Customer portal: {cid} uploaded its SOC 2.")
     return {"run": run["id"]}

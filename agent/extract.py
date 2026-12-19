@@ -109,8 +109,13 @@ def use_llm() -> bool:
     return bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN") or os.environ.get("USE_LLM") == "1")
 
 
+def use_llm_everywhere() -> bool:
+    """Claude for the seeded book and every duty check too (slow): only when USE_LLM=1."""
+    return os.environ.get("USE_LLM", "auto") == "1"
+
+
 def load_portfolio() -> dict:
-    out, mode = {}, ("llm" if use_llm() else "rules")
+    out, mode = {}, ("llm" if use_llm_everywhere() else "rules")
     for p in sorted(REPORTS.glob("C*.md")):
         cid = p.name.split("-")[0]
         text = p.read_text()
