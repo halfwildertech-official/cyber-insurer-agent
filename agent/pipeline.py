@@ -212,12 +212,13 @@ def start_incident(st, text, source):
 
 
 def _route(r):
-    """Likely + Urgent -> Slack to CISO, CEO, CTO. Likely + Watch -> email update. Mentioned -> underwriter first."""
+    """Severe (Urgent, or score 40+) -> Slack to CISO, CEO, CTO automatically, no approval, whatever the source count.
+    Likely + Watch -> email update. Other Mentioned -> underwriter first."""
     if r["band"] not in ("Urgent", "Watch"):
         return None
+    if r["band"] == "Urgent" or r["score"] >= 40:
+        return {"route": "auto", "channel": "Slack", "to": "CISO, CEO, CTO", "status": "sent", "severe": True}
     if r["label"] == "Likely":
-        if r["band"] == "Urgent":
-            return {"route": "auto", "channel": "Slack", "to": "CISO, CEO, CTO", "status": "sent"}
         return {"route": "auto", "channel": "Email", "to": "CISO", "status": "sent"}
     return {"route": "review", "channel": "Slack", "to": "Underwriter first", "status": "waiting for underwriter"}
 

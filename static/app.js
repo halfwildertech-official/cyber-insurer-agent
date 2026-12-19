@@ -30,6 +30,7 @@ function rowFlags(r) {
   if (r.ack?.proof) f.push(flag("green", "Proof received"));
   else if (r.ack) f.push(flag("green", r.ack.status[0].toUpperCase() + r.ack.status.slice(1)));
   if (a?.status === "waiting for underwriter") f.push(flag("blue", "Needs review"));
+  else if (a?.severe && !r.ack) f.push(flag("red", "Severe · auto-sent", "Sent to CISO, CEO and CTO on Slack with no approval step"));
   if (c?.opinion === "qualified") f.push(flag("red", "Qualified opinion", "The auditor qualified their last SOC 2"));
   f.push(soc2Flag(c));
   return f.filter(Boolean).join("");
@@ -133,7 +134,7 @@ function renderLive() {
     kpi("Customers", S.state.book_size ?? S.book.customers.length, "SOC 2 files on record", "", "Insured companies whose SOC 2 (an auditor's security report) the agent has read."),
     kpi("Exposed", res ? res.exposed : 0, res ? `to ${short(res.vendor)}` : "No incident", "", "Customers that use the breached supplier, found in their SOC 2, Crustdata job posts or the shared pool."),
     kpi("Urgent", c.urgent, res ? "Duty failed, high impact" : "—", c.urgent ? "alert" : "", "Exposed, failed at least one of the supplier's customer duties, and hold a lot of sensitive data."),
-    kpi("Alerts sent", c.auto + c.approved, c.waiting ? `${c.waiting} waiting for underwriter` : "Slack and email", "", "Likely and Urgent go to Slack automatically. Single-source matches wait for the underwriter."),
+    kpi("Alerts sent", c.auto + c.approved, c.waiting ? `${c.waiting} waiting for underwriter` : "Slack and email", "", "Severe cases (Urgent or score 40+) go to Slack automatically with no approval. Single-source Watch matches wait for the underwriter."),
     kpi("Fixed with proof", c.proofs, c.resolved ? `${c.resolved} closed` : "Replies from the portal", "", "Customers who marked the alert Fixed and attached evidence."),
   ].join("");
 
@@ -220,7 +221,7 @@ function renderExposed() {
   const al = S.state.alerts || [], wait = al.filter((x) => x.status === "waiting for underwriter"), sentA = al.filter((x) => x.status === "sent");
   const tab = S.inboxTab || (wait.length ? "wait" : "sent");
   const item = (x) => `<div class="inbox-item"><div class="row"><b class="cell-title">${esc(x.name)}</b><span class="spacer"></span>${band(x.band)}</div>
-      <div class="cell-sub wrap">${x.status === "sent" ? `${x.channel === "Slack" ? "Slack to CISO, CEO, CTO" : "Email to CISO"} · ${x.approved_by ? "approved by you" : "sent automatically"} · ${esc(x.t)}` : `${esc(x.label)}: one source only, so it waits for you`} · ${x.failed} of ${x.duties} duties failed</div>
+      <div class="cell-sub wrap">${x.status === "sent" ? `${x.channel === "Slack" ? "Slack to CISO, CEO, CTO" : "Email to CISO"} · ${x.approved_by ? "approved by you" : x.severe ? "severe, sent automatically" : "sent automatically"} · ${esc(x.t)}` : `${esc(x.label)}: one source only, so it waits for you`} · ${x.failed} of ${x.duties} duties failed</div>
       ${x.reply ? `<div class="cell-sub" style="color:var(--green);font-weight:500">Customer replied ${esc(x.reply.status)}${x.reply.proof ? " with proof" : ""}</div>` : ""}
       ${x.correction ? `<div class="cell-sub wrap">Correction sent: ${esc(x.correction)}</div>` : ""}
       <div class="acts">${x.status === "waiting for underwriter" ? `<button class="btn btn-sm btn-primary" data-al="approve" data-id="${x.id}">Approve and send</button>` : ""}
@@ -229,7 +230,7 @@ function renderExposed() {
   $("#inbox").innerHTML = `<div class="card-head"><h2>Underwriter inbox</h2><span class="right">${wait.length ? `<button class="btn btn-sm" id="approveAll">Approve all ${wait.length}</button>` : ""}</span></div>
     <div class="tabs"><button class="tab" data-tab="wait" aria-selected="${tab === "wait"}">Needs you (${wait.length})</button><button class="tab" data-tab="sent" aria-selected="${tab === "sent"}">Copies (${sentA.length})</button></div>
     <div class="scroll" style="max-height:520px">${(tab === "wait" ? wait : sentA).map(item).join("") || `<div class="empty">Nothing here.</div>`}</div>
-    <div class="card-body note" style="border-top:1px solid var(--border)">Likely and Urgent: Slack to the customer's CISO, CEO and CTO. Likely and Watch: email. Mentioned: waits for you.</div>`;
+    <div class="card-body note" style="border-top:1px solid var(--border)">Severe (Urgent or score 40+): Slack to CISO, CEO and CTO automatically, no approval. Likely and Watch: email. Other single-source matches wait for you.</div>`;
 }
 
 function renderRuns() {
