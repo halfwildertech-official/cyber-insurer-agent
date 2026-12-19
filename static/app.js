@@ -18,10 +18,10 @@ const KIND_IC = { intake: "file", incident: "alert", warning: "users" };
 
 const VIEWS = {
   live: ["Live run", "Everything the agent does, as it happens"],
-  exposed: ["Customers at risk", "Which insured companies use the hacked supplier, what they must fix, and who has proved it"],
+  exposed: ["Exposed customers", "Exposure, failed duties and proof for the open incident"],
   runs: ["Agent runs", "Every run, step by step"],
-  leads: ["CRM leads", "Companies we don't insure yet that use the hacked supplier"],
-  book: ["Customers", "Every insured company and the security file the agent read"],
+  leads: ["CRM leads", "Companies outside the book that use the breached vendor"],
+  book: ["Book", "Every customer file the agent has read"],
   activity: ["Audit trail", "Every automatic step and every human decision"],
 };
 function route() {
@@ -85,60 +85,27 @@ function counts() {
 }
 
 function renderStory() {
-  const c = counts(), res = c.res, w = (S.state.warnings || [])[0];
-  const intake = S.runs.find((r) => r.kind === "intake"), inc = S.runs.find((r) => r.kind === "incident");
-  const book = S.state.book_size ?? S.book.customers.length;
-  const x = res?.explain || {};
-  const fixedRow = res?.rows.find((r) => r.band === "Resolved");
-  let ch = 1, title, body = [], next = "";
-  if (!intake && !inc) {
-    title = "This is a cyber insurer's control room";
-    body = [`The insurer covers ${book} companies against hacks. Each one sends a security file (a SOC 2: an outside auditor's report on how the company protects its data).`,
-      "The agent reads every file and remembers which outside software each company depends on, like its login service, its email, its sales tools."];
-    next = "<b>Next:</b> a customer uploads its security file in the customer portal.";
-  } else if (!inc) {
-    ch = 1; title = `${intake.summary?.name || "A customer"} just sent its security file`;
-    body = [intake.status === "running" ? "The agent is reading it now. Watch the steps on the right." : `The agent read it, listed the software they rely on, and replied to them: “${intake.summary?.reply || ""}”`,
-      `Now all ${book} customers are on file. The agent keeps watching the news and the US government's list of actively exploited flaws for any hack of a supplier they share.`];
-    next = S.state.news_due != null ? `<b>Next:</b> a hack notice arrives in about ${S.state.news_due} seconds.` : "<b>Next:</b> a supplier gets hacked.";
-  } else if (inc.status === "running" || !res) {
-    ch = 2; title = x.vendor ? `A supplier was hacked: ${x.vendor}` : "A hack notice just arrived";
-    body = [x.what || "The agent is reading the notice to work out which supplier was hacked.", x.happened || "", "The agent is now checking every customer to see who uses it."].filter(Boolean);
-    next = "<b>Next:</b> the list of customers at risk.";
-  } else if (inc.summary && inc.summary.known === false) {
-    ch = 2; title = "No customer uses the company in this notice";
-    body = ["The agent read the notice, found no supplier that any of our customers uses, and sent no alert. No false alarm."];
-  } else if (!fixedRow) {
-    ch = c.al.length ? 4 : 3; title = `${res.exposed} of ${book} customers use ${x.vendor || short(res.vendor)}. ${c.urgent} need action now.`;
-    body = [`${x.what || ""} ${x.happened || ""}`.trim(),
-      `The agent found who uses it from three places: the customer's own security file, public job posts (via Crustdata) and reports shared by other customers. Then it checked who skipped the safety steps ${x.vendor || "the supplier"} asks its customers to take. Those ${c.urgent} go to the top.`,
-      c.al.length ? `The most at-risk customers were warned automatically on Slack (their security head, CEO and CTO). Weaker matches wait for the underwriter to approve.` : ""].filter(Boolean);
-    next = "<b>Next:</b> a warned customer fixes the problem and sends proof from the portal.";
-  } else if (!w) {
-    ch = 4; title = `${fixedRow.name} fixed it and sent proof`;
-    body = ["The customer did the steps in the alert and attached proof. Their row turned green, so the underwriter knows this risk is closed without a phone call."];
-    next = "<b>Next:</b> lessons from one customer protect the others.";
-  } else {
-    ch = 5; title = `One customer's warning now protects ${w.matched} others`;
-    body = [`A customer reported something suspicious (here: “${w.title}”). The agent removed their name and sent the warning, with what to do, to every customer with the same setup. Like herd immunity: one company's bad day becomes everyone's early warning.`,
-      "Companies outside the book that use the same supplier show up under CRM leads, where a person approves any outreach."];
-    next = "Sample data: customer companies are made up; the suppliers and the real hack are real.";
-  }
-  const names = ["Customer sends file", "A supplier is hacked", "Find who's at risk", "Warn and fix", "Share the lesson"];
-  $("#story").innerHTML = `<div class="chapters">${names.map((n, i) => `<span class="ch ${i + 1 < ch ? "done" : i + 1 === ch ? "now" : ""}"><b>${i + 1 < ch ? "✓" : i + 1}</b>${n}</span>`).join("")}</div>
-    <h2>${esc(title)}</h2>${body.map((b) => `<p>${esc(b)}</p>`).join("")}${next ? `<div class="next">${next}</div>` : ""}`;
+  const idle = !S.runs.length && !S.state.result;
+  const el = $("#story");
+  el.hidden = !idle || localStorage.getItem("cia-welcome") === "1";
+  if (el.hidden) return;
+  el.innerHTML = `<div class="row" style="align-items:flex-start;gap:var(--s4)"><div style="flex:1"><h2>Welcome</h2>
+    <p>This dashboard watches the suppliers every insured company relies on. When one is hacked, the agent finds which customers are at risk, warns them and tracks their fixes. Start by uploading a security file in the customer portal.</p></div>
+    <button class="btn btn-sm" id="welcomeOk">Got it</button></div>`;
 }
+document.addEventListener("click", (e) => { if (e.target.closest("#welcomeOk")) { localStorage.setItem("cia-welcome", "1"); $("#story").hidden = true; } });
+const tip = (t) => `<span class="tip" tabindex="0" data-tip="${esc(t)}">i</span>`;
 
 function renderLive() {
   renderStory();
   const c = counts(), res = c.res, w = (S.state.warnings || [])[0];
-  const kpi = (l, v, f, cls = "") => `<div class="card kpi ${cls}"><div class="label">${l}</div><div class="value">${v}</div><div class="foot">${esc(f)}</div></div>`;
+  const kpi = (l, v, f, cls = "", t = "") => `<div class="card kpi ${cls}"><div class="label">${l}${t ? " " + tip(t) : ""}</div><div class="value">${v}</div><div class="foot">${esc(f)}</div></div>`;
   $("#kpis").innerHTML = [
-    kpi("Customers insured", S.state.book_size ?? S.book.customers.length, "Security files on record"),
-    kpi("Use the hacked supplier", res ? res.exposed : 0, res ? `${short(res.vendor)}` : "No hack yet"),
-    kpi("Need action now", c.urgent, res ? "Skipped safety steps, lots of data" : "—", c.urgent ? "alert" : ""),
-    kpi("Warnings sent", c.auto + c.approved, c.waiting ? `${c.waiting} waiting for the underwriter` : "Slack and email to the customer"),
-    kpi("Fixed with proof", c.proofs, c.resolved ? `${c.resolved} customer${c.resolved > 1 ? "s" : ""} closed` : "Customers reply in the portal"),
+    kpi("Customers", S.state.book_size ?? S.book.customers.length, "SOC 2 files on record", "", "Insured companies whose SOC 2 (an auditor's security report) the agent has read."),
+    kpi("Exposed", res ? res.exposed : 0, res ? `to ${short(res.vendor)}` : "No incident", "", "Customers that use the breached supplier, found in their SOC 2, Crustdata job posts or the shared pool."),
+    kpi("Urgent", c.urgent, res ? "Duty failed, high impact" : "—", c.urgent ? "alert" : "", "Exposed, failed at least one of the supplier's customer duties, and hold a lot of sensitive data."),
+    kpi("Alerts sent", c.auto + c.approved, c.waiting ? `${c.waiting} waiting for underwriter` : "Slack and email", "", "Likely and Urgent go to Slack automatically. Single-source matches wait for the underwriter."),
+    kpi("Fixed with proof", c.proofs, c.resolved ? `${c.resolved} closed` : "Replies from the portal", "", "Customers who marked the alert Fixed and attached evidence."),
   ].join("");
 
   const intake = S.runs.find((r) => r.kind === "intake");
@@ -150,21 +117,21 @@ function renderLive() {
   const exp = inc?.steps.find((x) => x.key === "exposed");
   const lanes = [
     { n: 1, title: "Customer", who: "Portal", stages: [
-      intake ? st(intake.status === "running" ? "running" : "done", "Security file uploaded", intake.summary?.name ? `${intake.summary.name}` : "Reading…") : st("waiting", "Security file uploaded", "Waiting for a customer"),
+      intake ? st(intake.status === "running" ? "running" : "done", "SOC 2 uploaded", intake.summary?.name ? `${intake.summary.name}` : "Reading…") : st("waiting", "SOC 2 uploaded", "Waiting for a customer"),
       intake?.summary?.reply ? st("done", "Agent replied", intake.summary.reply) : st("waiting", "Agent replied", "Waiting"),
     ] },
     { n: 2, title: "Insurer agent", who: "Automatic", stages: [
-      fromRun(inc, "signal", "Hack detected", res ? `${short(res.vendor)} · ${res.signal?.source || ""}` : ""),
-      fromRun(inc, "exposed", `${S.state.book_size ?? 300} customers checked`, res ? `${res.exposed} use it · ${c.likely} Likely, ${res.exposed - c.likely} Mentioned` : ""),
-      fromRun(inc, "check", "Safety steps checked", res ? `${res.rows.reduce((a, r) => a + r.failed, 0)} skipped steps found` : ""),
-      { ...fromRun(inc, "rank", "Put in order of risk", res ? `${c.urgent} Urgent · ${res.rows.filter((r) => r.band === "Watch").length} Watch` : ""), cls: stepState(inc, "rank") === "warn" ? "warn" : fromRun(inc, "rank", "", "").cls },
+      fromRun(inc, "signal", "Breach detected", res ? `${short(res.vendor)} · ${res.signal?.source || ""}` : ""),
+      fromRun(inc, "exposed", `${S.state.book_size ?? 300} files checked`, res ? `${res.exposed} exposed · ${c.likely} Likely, ${res.exposed - c.likely} Mentioned` : ""),
+      fromRun(inc, "check", "Duties checked", res ? `${res.rows.reduce((a, r) => a + r.failed, 0)} failed duties` : ""),
+      { ...fromRun(inc, "rank", "Customers ranked", res ? `${c.urgent} Urgent · ${res.rows.filter((r) => r.band === "Watch").length} Watch` : ""), cls: stepState(inc, "rank") === "warn" ? "warn" : fromRun(inc, "rank", "", "").cls },
     ] },
-    { n: 3, title: "Warn and fix", who: "Customer + underwriter", stages: [
-      fromRun(inc, "alert", "Customers warned", res ? `${c.auto} sent automatically · ${c.waiting} for underwriter` : ""),
+    { n: 3, title: "Alerts and proof", who: "Customer + underwriter", stages: [
+      fromRun(inc, "alert", "Alerts sent", res ? `${c.auto} sent automatically · ${c.waiting} for underwriter` : ""),
       c.al.length ? st("done", "Underwriter copied", `${c.al.length} copies with Book a call / Send correction`) : st("waiting", "Underwriter copied", "Waiting"),
       c.proofs || c.resolved ? st("done", "Proof received", `${c.resolved} fixed · ${c.proofs} with proof`) : st("waiting", "Proof received", "Waiting for a customer to tap Fixed"),
     ] },
-    { n: 4, title: "Share the lesson", who: "Shared pool + CRM", stages: [
+    { n: 4, title: "Shared intelligence", who: "Shared pool + CRM", stages: [
       w ? st(warnRun?.status === "running" ? "running" : "done", "Shared warning sent", `${w.matched} customers with the same setup · ${w.done} done`) : (warnRun ? st("running", "Shared warning sent", "Working…") : st("waiting", "Shared warning sent", "Waiting for a peer report")),
       Object.keys(S.state.outreach || {}).length ? st("done", "CRM leads", `${Object.keys(S.state.outreach).length} approved by a person`) : (res ? st("waiting", "CRM leads", "Ready for approval in CRM leads") : st("waiting", "CRM leads", "Waiting")),
     ] },
@@ -193,25 +160,18 @@ function renderExposed() {
   $("#expBody").hidden = !res;
   $("#expEmpty").innerHTML = res ? "" : `<div class="card"><div class="empty"><strong>No breach yet</strong>When a vendor breach is detected, every exposed customer appears here with the duties they still have to do.</div></div>`;
   if (!res) return;
-  const c = counts();
+  const c = counts(), x = res.explain || {};
   $("#incHead").innerHTML = `<div class="inc-head">
     <div class="inc-icon">${ic("alert", 22)}</div>
-    <div><h2>${esc(short(res.vendor))} was hacked</h2>
+    <div><h2>${esc(short(res.vendor))} breach ${x.what ? tip(x.what + " " + (x.happened || "")) : ""}</h2>
       <div class="muted" style="font-size:var(--fs-sm)">${esc(res.category)} · detected from ${esc(res.signal?.source || "")} at ${esc(res.signal?.t || "")} · ${res.kev?.length ? `CISA KEV ${esc(res.kev[0].cve)}` : "no CVE"}</div>
-      <div style="margin-top:6px;font-size:var(--fs-sm)">How they got in <span class="path">${esc(res.attack || "")}</span></div></div>
+      <div style="margin-top:6px;font-size:var(--fs-sm)">Attack path <span class="path">${esc(res.attack || "")}</span></div></div>
     <div class="inc-stats"><div><b>${res.exposed}</b><span>exposed of ${res.book_size}</span></div><div><b style="color:var(--red)">${c.urgent}</b><span>urgent</span></div><div><b style="color:var(--green)">${c.resolved}</b><span>fixed</span></div></div></div>`;
-  const x = res.explain || {};
-  $("#plain").innerHTML = `<div class="card-head"><h2>In plain words</h2><span class="sub">For anyone new to this hack</span></div>
-    <div class="plain-grid"><div><h4>What is ${esc(x.vendor || short(res.vendor))}</h4><p>${esc(x.what || "")}</p></div>
-      <div><h4>What happened</h4><p>${esc(x.happened || res.attack || "")}</p></div>
-      <div><h4>Why the insurer cares</h4><p>${esc(x.why || "")}</p></div>
-      <div><h4>Who goes to the top</h4><p>${esc(x.duties || "")}</p></div></div>
-    <div class="legend"><span><b>Likely</b> = two sources say they use it</span><span><b>Mentioned</b> = one source only, a person checks first</span><span><b>Safety steps failed</b> = steps the supplier asks customers to take, that their audit says they skipped</span><span><b>Urgent</b> = steps skipped and lots of sensitive data</span></div>`;
   const bands = ["All", "Urgent", "Watch", "Low", "Fixed"];
   $("#bandFilter").innerHTML = bands.map((b) => `<button data-band="${b}" aria-pressed="${S.band === b}">${b}</button>`).join("");
   const rows = res.rows.filter((r) => S.band === "All" || (S.band === "Fixed" ? r.band === "Resolved" : r.band === S.band));
   const lim = S.showAll ? 999 : 30;
-  $("#expTable").innerHTML = `<thead><tr><th>Customer</th><th>Uses it?</th><th>Safety steps</th><th>Risk score</th><th>Priority</th><th>Warned how</th></tr></thead><tbody>
+  $("#expTable").innerHTML = `<thead><tr><th>Customer</th><th>Exposure ${tip("Likely: two sources (SOC 2 plus Crustdata or shared pool). Mentioned: one source, reviewed by the underwriter first.")}</th><th>Duties ${tip("Steps the supplier's own SOC 2 says each customer must do. Failed means the customer's audit shows it was not done.")}</th><th>Score ${tip("100 × exposure × (0.25 + 0.75 × duty gap) × impact (data type, records, size).")}</th><th>Priority</th><th>Alert</th></tr></thead><tbody>
     ${rows.slice(0, lim).map((r) => `<tr class="click ${r.band === "Resolved" ? "resolved" : ""}" data-cid="${r.cid}">
       <td><div class="cell-title">${esc(r.name)}</div><div class="cell-sub">${esc(r.industry)} · ${r.records_held.toLocaleString()} records</div></td>
       <td>${label(r.label)}${r.undeclared_vendor ? `<div class="cell-sub">Not declared</div>` : ""}</td>
@@ -253,7 +213,7 @@ function renderRuns() {
       ${r.status === "running" ? `<div class="progress"><i style="width:${pct}%"></i></div>` : ""}</div>${runBadge(r)}</li>`;
   }).join("") : `<li class="empty">No runs yet.</li>`;
   const run = runs.find((r) => r.id === S.selRun);
-  $("#runDetail").innerHTML = run ? `<div class="card-head"><h2>${esc(run.title)}</h2><span class="sub">${KIND[run.kind]} · started ${esc(run.started)}${run.ms ? ` · ${(run.ms / 1000).toFixed(1)}s` : ""}</span><span class="right">${runBadge(run)}</span></div>${stepsHtml(run)}
+  $("#runDetail").innerHTML = run ? `<div class="card-head"><h2>${esc(run.title)}</h2><span class="sub">${KIND[run.kind]} · started ${esc(run.started)}${run.ms ? ` · ${(run.ms / 1000).toFixed(1)}s` : ""}</span><span class="right">${runBadge(run)}</span></div>${stepsHtml(run, { logs: true })}
     ${run.summary?.reply ? `<div class="card-body" style="border-top:1px solid var(--border)"><span class="who-tag">Reply sent to the customer</span><div style="margin-top:4px;font-weight:500">${esc(run.summary.reply)}</div></div>` : ""}`
     : `<div class="empty"><strong>Nothing selected</strong>Runs appear here with every step as it happens.</div>`;
   $("#chosen").innerHTML = S.files.map((f) => `<span class="filechip">${ic("file", 14)}${esc(f.name)}</span>`).join("");

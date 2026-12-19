@@ -307,6 +307,11 @@ PLAIN_HAPPENED = {
 }
 
 
+def domain_of(name: str) -> str:
+    import re
+    return re.sub(r"[^a-z0-9]+", "", (name or "").lower().replace("&", "and")) + ".example"
+
+
 def explain(vendor: str, path: str = "") -> dict:
     """Four plain sentences so someone who never heard of this breach can follow it."""
     v = vendor.split(" (")[0]

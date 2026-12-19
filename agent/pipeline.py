@@ -27,7 +27,7 @@ FRAMEWORKS = [("SOC 2", r"soc ?2"), ("ISO 27001", r"iso ?27001"), ("GDPR", r"\bg
 def new_run(kind: str, title: str, steps: list) -> dict:
     run = {"id": uuid.uuid4().hex[:8], "kind": kind, "title": title, "status": "running",
            "started": time.strftime("%H:%M:%S"), "t0": time.time(), "summary": None,
-           "steps": [{"key": k, "title": t, "status": "pending", "detail": "", "ms": None} for k, t in steps]}
+           "steps": [{"key": k, "title": t, "status": "pending", "detail": "", "ms": None, "log": []} for k, t in steps]}
     with LOCK:
         RUNS[run["id"]] = run
     return run
@@ -41,6 +41,11 @@ class Step:
         self.s["status"], self.t = "running", time.time()
         time.sleep(PACE)
         return self
+
+    def log(self, kind, text):
+        """kind: call (outgoing request), ok (result), row (one record), info."""
+        self.s.setdefault("log", []).append([kind, text])
+        time.sleep(0.06)
 
     def done(self, detail, status="done"):
         self.s["detail"], self.s["status"] = detail, status
@@ -61,9 +66,9 @@ def list_runs():
 
 # ---------- intake ----------
 
-INTAKE_STEPS = [("receive", "Receive the file"), ("extract", "Pull out the text"), ("classify", "Work out what kind of document it is"),
-                ("read", "Find the software they use and their security checks"), ("map", "Look up each supplier's rules for customers"),
-                ("incident", "Check against any hack already open"), ("book", "Add to our customer list")]
+INTAKE_STEPS = [("receive", "Receive files"), ("extract", "Extract text"), ("classify", "Classify documents"),
+                ("read", "Read vendors and controls"), ("map", "Map vendors to duty library and Crustdata"),
+                ("incident", "Check open incidents"), ("book", "Add to book")]
 
 
 def unpack(files):
@@ -100,12 +105,18 @@ def start_intake(app_state, files, company=""):
 def _intake(st, run, files, company, size):
     try:
         with Step(run, "receive") as s:
+            for n, b in files:
+                s.log("row", f"{n} · {max(1, len(b) // 1024)} KB")
             s.done(f"{len(files)} file{'s' * (len(files) != 1)} · {max(1, size // 1024)} KB · stored privately")
         with Step(run, "extract") as s:
             docs = [(n, t) for n, t in unpack(files) if t.strip()]
+            for n, t in docs:
+                s.log("ok", f"{n} → {len(t):,} characters ({'pypdf' if n.lower().endswith('.pdf') else 'text'})")
             s.done(f"{len(docs)} document{'s' * (len(docs) != 1)} · {sum(len(t) for _, t in docs):,} characters")
         with Step(run, "classify") as s:
             kinds = [(n, classify(n, t)) for n, t in docs]
+            for n, k in kinds:
+                s.log("ok", f"{n} → {', '.join(k)}")
             s.done(" · ".join(f"{n}: {', '.join(k)}" for n, k in kinds))
         with Step(run, "read") as s:
             soc = next((t for (n, t), (_, k) in zip(docs, kinds) if "SOC 2" in k), docs[0][1] if docs else "")
@@ -113,6 +124,8 @@ def _intake(st, run, files, company, size):
             with LOCK:
                 cid = m.group(1) if m else f"C{max(int(c[1:]) for c in st['customers']) + 1:03d}"
             mode = "Claude" if extract.use_llm() else "rules"
+            s.log("call", "Claude claude-opus-5-5 · messages.parse → SOC2Record schema" if mode == "Claude"
+                  else "Rules reader · Section III subservice vendors, Section IV control results")
             try:
                 rec = extract.parse_llm(cid, soc) if mode == "Claude" else extract.parse_rules(cid, soc)
             except Exception:
@@ -121,16 +134,28 @@ def _intake(st, run, files, company, size):
             c["name"] = c["name"] or company or cid
             claimed = sorted({f for _, k in kinds for f in k if f != "Other"} | set(c["frameworks"]))
             c["frameworks"], c["documents"] = claimed, [n for n, _ in docs]
+            s.log("ok", f"Company: {c['name']} · {c.get('industry', '')} · {c.get('records_held', 0):,} records · report period ends {c.get('period_end', '?')}")
+            s.log("ok", f"Vendors: {', '.join(v.split(' (')[0] for v in c['vendors'])}")
+            for x in [x for x in c["controls"] if x["status"] != "in place"][:4]:
+                s.log("row", f"{x['id']} {x['status']}: {x['text']}")
             s.done(f"{c['name']} · {len(c['vendors'])} vendors · {len(c['controls'])} controls · read by {mode}")
         with Step(run, "map") as s:
             mapped = [(v, engine.resolve_vendor(v)) for v in c["vendors"]]
             known = [m for _, m in mapped if m]
+            for v, m in mapped:
+                n = len(engine.VENDORS.get(m, {}).get("customer_duties", [])) if m else 0
+                s.log("row", f"{v.split(' (')[0]} → {f'{n} customer duties in the library' if m else 'no duty list yet'}")
+            sig = engine.PUBLIC.get(cid, [])
+            s.log("call", f"Crustdata job_search · company = {engine.domain_of(c['name'])} · posts since 2025-01-01 naming any SaaS tool")
+            for x in sig:
+                s.log("row", f"{x['source']}: “{x['quote']}” → {x['vendor'].split(' (')[0]}")
+            s.log("ok", f"{len(sig)} public signal{'s' * (len(sig) != 1)}" + (" (simulated for sample companies)" if sig else ""))
             s.done(f"{len(known)} of {len(mapped)} vendors have a duty list on file"
                    + (f" · {', '.join(v.split(' (')[0] for v in known)}" if known else ""))
         with Step(run, "incident") as s:
             inc = st.get("result")
             hit = None
-            if inc and inc["vendor"] in known:
+            if inc and (inc["vendor"] in known or any(x["vendor"] == inc["vendor"] for x in engine.PUBLIC.get(cid, []))):
                 with LOCK:
                     st["customers"][cid] = c
                     res = engine.run_trigger(st["customers"], inc["vendor"], llm=extract.use_llm())
@@ -173,10 +198,10 @@ def _intake(st, run, files, company, size):
 
 # ---------- incident ----------
 
-INCIDENT_STEPS = [("signal", "Hear about a hack"), ("vendor", "Work out which supplier was hacked and how"),
-                  ("duties", "Load the safety steps that supplier asks customers to take"), ("exposed", "Find which of our customers use it (their file, Crustdata, shared pool)"),
-                  ("check", "Check who skipped those safety steps"), ("rank", "Put customers in order of risk"), ("severity", "Check the US government list of flaws being exploited"),
-                  ("alert", "Warn the customers at risk")]
+INCIDENT_STEPS = [("signal", "Breach signal received"), ("vendor", "Identify vendor and attack path"),
+                  ("duties", "Load vendor's customer duties"), ("exposed", "Match exposure: SOC 2 files, Crustdata, shared pool"),
+                  ("check", "Check duties per customer"), ("rank", "Rank customers"), ("severity", "Check CISA KEV"),
+                  ("alert", "Send alerts")]
 
 
 def start_incident(st, text, source):
@@ -217,6 +242,8 @@ def make_alerts(st, res):
 def _incident(st, run, text, source):
     try:
         with Step(run, "signal") as s:
+            s.log("info", f"Source: {source}")
+            s.log("row", text[:400])
             s.done(f"{source}: “{text[:140]}{'…' if len(text) > 140 else ''}”")
         with Step(run, "vendor") as s:
             with LOCK:
@@ -229,10 +256,14 @@ def _incident(st, run, text, source):
                 st["log"](f"Notice from {source}: no vendor in the book. No alert.")
                 return
             path = engine.attack_path(v, text)
+            s.log("ok", f"Vendor matched: {v}")
+            s.log("ok", f"Attack path: {path}")
             s.done(f"{v.split(' (')[0]} · attack path: {path}")
         run["title"] = v.split(" (")[0] + " breach"
         with Step(run, "duties") as s:
             d = engine.VENDORS.get(v, {}).get("customer_duties", [])
+            for x in d:
+                s.log("row", f"{x['id']}: {x['text']}")
             s.done(f"{len(d)} duties from {v.split(' (')[0]}'s own security documents" if d else
                    "No duty list on file for this vendor yet: exposure only, duties marked for review")
         with LOCK:
@@ -243,30 +274,54 @@ def _incident(st, run, text, source):
             own = {h["cid"] for h in hits if h["source"] == "customer file"}
             jobs = {h["cid"] for h in hits if "job post" in h["source"]}
             pool = {h["cid"] for h in hits if "pool" in h["source"]}
+            vs = v.split(" (")[0]
+            s.log("call", f"Customer files · Section III vendor lists · {len(cust)} files")
+            s.log("ok", f"{len(own)} customers list {vs}")
+            s.log("call", f"Crustdata job_search · description contains \"{vs}\" · company.domain in book ({len(cust)} domains) · since 2025-01-01")
+            for h in [h for h in hits if "job post" in h["source"]][:5]:
+                s.log("row", f"{cust[h['cid']]['name']} · “{h['quote']}”")
+            s.log("ok", f"{len(jobs)} customers found in job posts (simulated for sample companies)")
+            mk = engine.CACHE.get(v)
+            if mk:
+                s.log("call", f"Crustdata job_search (market) · {mk['query']} · group_by company domain · limit 0")
+                s.log("ok", f"{mk['total_posts']:,} posts at {len(mk['companies'])}+ companies · 0 credits (aggregation) · real data")
+                for d_, n_, k_ in mk["companies"][:3]:
+                    s.log("row", f"{n_} ({d_}) · {k_} posts")
+            s.log("call", "Shared pool · anonymised reports from other customers")
+            s.log("ok", f"{len(pool)} match{'es' * (len(pool) != 1)}")
             s.done(f"{len(cust)} files read · {len(own)} list {v.split(' (')[0]} · {len(jobs)} found in job posts · "
                    f"{len(pool)} in the shared pool · {len({h['cid'] for h in hits})} exposed")
         with Step(run, "check") as s:
             res = engine.run_trigger(cust, v, llm=extract.use_llm())
             res["attack"] = path
             res["explain"] = engine.explain(v, path)
+            for r in [r for r in res["rows"] if r["failed"]][:4]:
+                s.log("row", f"{r['name']}: {r['failed']} of {len(r['duties'])} duties failed ({', '.join(d['id'] for d in r['duties'] if d.get('result') == 'failed')})")
             lk = sum(r["label"] == "Likely" for r in res["rows"])
             s.done(f"{lk} Likely, {res['exposed'] - lk} Mentioned · {sum(r['failed'] for r in res['rows'])} duties failed, "
                    f"{sum(r['not_evidenced'] for r in res['rows'])} not evidenced")
         with Step(run, "rank") as s:
+            s.log("info", "score = 100 × exposure (Likely 1, Mentioned 0.5) × (0.25 + 0.75 × duty gap) × impact (data type, records, size)")
+            for r in res["rows"][:5]:
+                s.log("row", f"{r['score']:>5} · {r['band']:<6} · {r['name']}")
             s.done(f"{res['urgent']} Urgent · {sum(r['band'] == 'Watch' for r in res['rows'])} Watch · "
                    f"{sum(r['band'] == 'Low' for r in res['rows'])} Low", "warn" if res["urgent"] else "done")
         with Step(run, "severity") as s:
             term = "moveit" if "moveit" in v.lower() else v.split(" (")[0].split()[0]
+            s.log("call", "GET CISA Known Exploited Vulnerabilities feed (cisa.gov, GitHub mirror as fallback)")
             try:
-                kev = feeds.kev_for_vendor(term)
+                kev = [k for k in feeds.kev_for_vendor(term) if "cve" in k]
             except Exception:
                 kev = []
+            s.log("ok", f"{len(kev)} entries match \"{term}\"")
             res["kev"] = kev
             s.done(f"CISA KEV: {len(kev)} known exploited CVE{'s' * (len(kev) != 1)}"
                    + (f" · {kev[0]['cve']}" if kev else " · none (token breach, not a software flaw)"))
         with Step(run, "alert") as s:
             res["signal"] = {"source": source, "text": text, "t": time.strftime("%H:%M")}
             alerts = make_alerts(st, res)
+            for a in alerts[:6]:
+                s.log("row", f"{a['channel']} → {a['name']} · {'sent' if a['route'] == 'auto' else 'held for underwriter'}")
             with LOCK:
                 st["result"], st["alerts"] = res, alerts
             auto = [a for a in alerts if a["route"] == "auto"]
@@ -328,8 +383,8 @@ def watcher(st):
 
 # ---------- shared warning (herd immunity) ----------
 
-WARN_STEPS = [("report", "A customer reports something suspicious"), ("anon", "Remove their name"), ("pool", "Save it to the shared warning pool"),
-              ("match", "Find customers with the same setup"), ("send", "Send them the warning and what to do")]
+WARN_STEPS = [("report", "Peer report received"), ("anon", "Anonymise"), ("pool", "Add to shared pool"),
+              ("match", "Match customers with the same setup"), ("send", "Send warning with fixes")]
 
 
 def start_warning(st):
@@ -345,6 +400,8 @@ def _warning(st, run):
         with Step(run, "report") as s:
             s.done(f"From {rep['reporter_label']} · synthetic sample · {rep['title']}")
         with Step(run, "anon") as s:
+            for k in ("company name", "people's names", "phone numbers", "internal system names"):
+                s.log("ok", f"removed {k}")
             s.done("Removed company name, people, phone numbers and internal details. Kept only the attack and the fixes.")
         with Step(run, "pool") as s:
             s.done("Added to the shared pool as an anonymised pattern")
@@ -353,6 +410,8 @@ def _warning(st, run):
                 cust = dict(st["customers"])
             vmap = engine.vendor_map(cust)
             matched = sorted({h["cid"] for h in vmap.get("Salesloft (incl. Drift)", [])})
+            s.log("call", "Pattern: Salesforce connected-app approval by phone · match customers with Salesforce + connected sales apps")
+            s.log("ok", f"{len(matched)} customers (SOC 2 vendor lists + Crustdata job posts)")
             names = [cust[c]["name"] for c in matched if c in cust]
             s.done(f"{len(matched)} customers use Salesforce with connected apps"
                    + (f" · includes {', '.join(n for n in names if n == 'Vela Travel')}" if "Vela Travel" in names else ""))

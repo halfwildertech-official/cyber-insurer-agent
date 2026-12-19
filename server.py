@@ -163,6 +163,36 @@ def warning_done(cid: str, wid: str):
     return {"ok": True}
 
 
+@app.post("/api/portal/{cid}/reset")
+def portal_reset(cid: str):
+    """Clear one company so the same company can upload again: its file, runs, alerts, reply and warning ticks."""
+    with pipeline.LOCK:
+        for rid in [r["id"] for r in pipeline.RUNS.values() if r.get("portal") == cid]:
+            pipeline.RUNS.pop(rid, None)
+        STATE["alerts"] = [a for a in STATE["alerts"] if a["cid"] != cid]
+        if cid == HOLDOUT:  # the demo company: let the shared warning play again after its next Fixed
+            STATE["warnings"], STATE["peer_queued"] = [], False
+        for w in STATE["warnings"]:
+            for k in ("done", "matched"):
+                if cid in w[k]:
+                    w[k].remove(cid)
+        seeded = cid != HOLDOUT and not cid in STATE.get("reserved", set())
+        res = STATE["result"]
+        if not seeded:
+            STATE["customers"].pop(cid, None)
+            if res:
+                res["rows"] = [r for r in res["rows"] if r["cid"] != cid]
+                res["exposed"] = len(res["rows"])
+                res["urgent"] = sum(r["band"] == "Urgent" for r in res["rows"])
+        elif res:
+            for r in res["rows"]:
+                if r["cid"] == cid and r.get("ack"):
+                    r["band"] = r.pop("band_before", r["band"]) if r.get("band_before") else r["band"]
+                    r.pop("ack", None)
+    log(f"Customer portal: {cid} reset so it can upload again.")
+    return {"ok": True}
+
+
 @app.post("/api/peer/replay")
 def peer_replay():
     STATE["news_queue"].append({"at": time.time(), "kind": "peer", "title": "peer report", "text": "", "source": "peer"})

@@ -34,6 +34,7 @@ window.stepsHtml = (run, opts = {}) => {
   const icon = { done: "check", warn: "alert", failed: "x", running: "loader", pending: "dot", skipped: "minus" };
   return `<ol class="steps">${run.steps.map((s, i) => `
     <li class="step ${s.status}"><span class="dot">${s.status === "pending" ? `<span class="n">${i + 1}</span>` : ic(icon[s.status] || "dot", 14)}</span>
-      <div><div class="t">${esc(s.title)}</div>${s.detail && !opts.compact ? `<div class="d">${esc(s.detail)}</div>` : ""}</div>
+      <div style="min-width:0"><div class="t">${esc(s.title)}</div>${s.detail && !opts.compact ? `<div class="d">${esc(s.detail)}</div>` : ""}
+      ${opts.logs && s.log && s.log.length ? `<div class="console">${s.log.map(([k, t]) => `<div class="ln ${k}"><span class="k">${{ call: "→", ok: "←", row: "·", info: "#" }[k] || "·"}</span><span>${esc(t)}</span></div>`).join("")}</div>` : ""}</div>
       <span class="ms">${s.ms != null && !opts.compact ? (s.ms / 1000).toFixed(1) + "s" : ""}</span></li>`).join("")}</ol>`;
 };
