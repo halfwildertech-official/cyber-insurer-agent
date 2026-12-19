@@ -168,7 +168,7 @@ def _intake(st, run, files, company, size):
                     res["signal"], res["attack"], res["kev"], res["explain"] = inc.get("signal"), inc.get("attack"), inc.get("kev", []), inc.get("explain")
                     st["result"] = res
                     if hit and not any(a["cid"] == cid for a in st.get("alerts", [])):
-                        st["alerts"] = st.get("alerts", []) + make_alerts(st, {**res, "rows": [hit]})
+                        st["alerts"] = st.get("alerts", []) + make_alerts(st, {**res, "rows": [hit]}, summary=False)
             if hit:
                 s.done(f"Open incident: {inc['vendor'].split(' (')[0]}. {hit['failed']} of {len(hit['duties'])} duties failed. "
                        f"Priority {hit['band']} (score {hit['score']}). Alert updated.",
@@ -223,7 +223,7 @@ def _route(r):
     return {"route": "review", "channel": "Slack", "to": "Underwriter first", "status": "waiting for underwriter"}
 
 
-def make_alerts(st, res):
+def make_alerts(st, res, summary=True):
     from . import slack
     alerts = []
     for r in res["rows"]:
@@ -233,11 +233,12 @@ def make_alerts(st, res):
         a = {"id": r["cid"] + "-" + res["vendor"][:4], "cid": r["cid"], "name": r["name"], "band": r["band"],
              "label": r["label"], "vendor": res["vendor"], "t": time.strftime("%H:%M"), "failed": r["failed"],
              "duties": len(r["duties"]), "fix": r["fix"], "attack": res.get("attack", ""), "explain": res.get("explain"), **rt}
-        if rt["route"] == "auto" and rt["channel"] == "Slack":
-            a["delivery"] = slack.send(slack.customer_alert(a, st["base_url"]))
         alerts.append(a)
-    if alerts:
-        slack.send(slack.underwriter_copy(res, alerts, st["base_url"]))
+    if alerts and summary:  # underwriter summary first, then each severe customer's alert
+        slack.send(slack.incident_summary(res, alerts, st["base_url"]))
+    for a in alerts:
+        if a["route"] == "auto" and a["channel"] == "Slack":
+            a["delivery"] = slack.send(slack.customer_alert(a, st["base_url"]))
     return alerts
 
 
@@ -423,6 +424,8 @@ def _warning(st, run):
                  "matched": matched, "done": [], "synthetic": True}
             with LOCK:
                 st["warnings"].insert(0, w)
+            from . import slack
+            slack.send(slack.warning_sent(w, st["base_url"]))
             s.done(f"Update sent to {len(matched)} customers with a Done button · reporter never shown")
         st["log"](f"Shared warning sent to {len(matched)} customers: {rep['title']} (synthetic sample, reporter anonymised).")
         run["status"], run["summary"] = "done", {"matched": len(matched)}

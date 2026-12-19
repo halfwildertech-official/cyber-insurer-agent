@@ -62,6 +62,11 @@ function route() {
   $("#pageTitle").textContent = VIEWS[S.view][0];
   $("#pageSub").textContent = VIEWS[S.view][1];
   if (S.view === "leads") loadLeads();
+  const q = new URLSearchParams(location.hash.split("?")[1] || "");
+  if (q.get("msg")) toast(q.get("msg"));
+  if (q.get("tab")) S.inboxTab = q.get("tab");
+  if (q.get("c")) S.openCid = q.get("c");
+  if (q.toString()) history.replaceState(null, "", "#" + S.view);
   render();
 }
 window.addEventListener("hashchange", () => { closeDrawer(); route(); });
@@ -187,6 +192,7 @@ function alertLabel(cid) {
 
 function renderExposed() {
   const res = S.state.result;
+  if (res && S.openCid) { const cid = S.openCid; S.openCid = null; if (res.rows.some((r) => r.cid === cid)) setTimeout(() => customerDrawer(cid), 0); }
   $("#expBody").hidden = !res;
   $("#expEmpty").innerHTML = res ? "" : `<div class="card"><div class="empty"><strong>No breach yet</strong>When a vendor breach is detected, every exposed customer appears here with the duties they still have to do.</div></div>`;
   if (!res) return;
@@ -353,7 +359,7 @@ document.addEventListener("click", async (e) => {
     }
     if (t.dataset.tab) { S.inboxTab = t.dataset.tab; return render(); }
     if (t.dataset.band) { S.band = t.dataset.band; return render(); }
-    if (t.id === "approveAll") { for (const x of S.state.alerts.filter((x) => x.status === "waiting for underwriter")) await post(`/api/alerts/${x.id}/approve`); toast("All approved and sent"); return tick0(); }
+    if (t.id === "approveAll") { await post("/api/alerts/approve-all"); toast("All approved and sent"); return tick0(); }
     if (t.id === "showAll") { S.showAll = true; return render(); }
     if (t.dataset.run) { S.selRun = t.dataset.run; return render(); }
     if (t.dataset.cid && !t.closest(".drawer")) return customerDrawer(t.dataset.cid);

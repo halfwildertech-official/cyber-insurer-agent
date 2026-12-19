@@ -2,6 +2,8 @@
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
 let CID = params.get("c") || "C14";
+if (params.get("msg")) setTimeout(() => toast(params.get("msg")), 300);
+if (params.get("msg")) history.replaceState(null, "", `/portal?c=${CID}`);
 const P = { data: null, proof: null };
 function toast(m) { const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2600); }
 
@@ -17,7 +19,7 @@ function render() {
   const file = run?.summary?.reply ? (run.summary.gaps.length ? `${run.summary.gaps.length} gap${run.summary.gaps.length > 1 ? "s" : ""} to fix` : "On record") : run ? "Reading…" : d.in_book ? "On record" : "Not uploaded";
   $("#status").innerHTML = [
     ["Security file", file],
-    ["Open alerts", openAlert ? `<span style="color:var(--red)">1 action needed</span>` : row?.ack ? `<span style="color:var(--green)">Fixed</span>` : "None"],
+    ["Open alerts", openAlert ? `<span style="color:var(--red)">1 action needed</span>` : row?.ack ? (row.ack.status === "need help" ? `<span style="color:var(--amber)">Help requested</span>` : `<span style="color:var(--green)">${row.ack.status === "fixed" ? "Fixed" : "Not affected"}</span>`) : "None"],
     ["Updates", openWarn ? `<span style="color:var(--amber)">1 new warning</span>` : w ? `<span style="color:var(--green)">Done</span>` : "None"],
   ].map(([l, v]) => `<div class="card"><div class="label">${l}</div><div class="value">${v}</div></div>`).join("");
 

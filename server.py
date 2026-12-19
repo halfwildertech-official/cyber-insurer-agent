@@ -8,7 +8,8 @@ from pathlib import Path
 from typing import List
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
+from urllib.parse import quote
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -225,6 +226,13 @@ async def ack(cid: str = Form(...), status: str = Form(...), note: str = Form(""
         UPLOADS.mkdir(exist_ok=True)
         pname = Path(proof.filename).name
         (UPLOADS / f"{cid}-proof-{pname}").write_bytes(await proof.read())
+    return _ack(cid, status, note, pname)
+
+
+def _ack(cid, status, note="", pname=None):
+    res = STATE["result"]
+    if not res:
+        raise HTTPException(400, "No active incident")
     for r in res["rows"]:
         if r["cid"] == cid:
             r["ack"] = {"status": status, "note": note, "proof": pname, "t": time.strftime("%H:%M")}
@@ -237,8 +245,37 @@ async def ack(cid: str = Form(...), status: str = Form(...), note: str = Form(""
             if status == "fixed" and STATE["autoplay"] and not STATE.get("peer_queued"):
                 STATE["peer_queued"] = True
                 STATE["news_queue"].append({"at": time.time() + 4, "kind": "peer", "title": "peer report", "text": "", "source": "peer"})
+            slack.send(slack.customer_reply(r, BASE_URL))
             return r
     raise HTTPException(404, "Customer not in this incident")
+
+
+# ---------- Slack buttons: do the action, then open the right page ----------
+
+@app.get("/act/ack")
+def act_ack(cid: str, status: str):
+    if status not in ("not affected", "need help"):
+        raise HTTPException(400)
+    try:
+        _ack(cid, status, "Sent from the Slack button")
+        msg = f"Sent to your insurer: {status}"
+    except HTTPException:
+        msg = "This alert is no longer open"
+    return RedirectResponse(f"/portal?c={cid}&msg={quote(msg)}", 303)
+
+
+@app.get("/act/approve-all")
+def act_approve_all():
+    n = alerts_approve_all()["approved"]
+    return RedirectResponse(f"/#exposed?msg={quote(f'Approved and sent {n} alerts')}", 303)
+
+
+@app.get("/act/call")
+def act_call(cid: str):
+    a = next((x for x in STATE["alerts"] if x["cid"] == cid), None)
+    if a:
+        alert_call(a["id"])
+    return RedirectResponse(f"/#exposed?c={cid}&msg={quote('Call booked')}", 303)
 
 
 # ---------- detection ----------
@@ -275,11 +312,22 @@ def _alert(aid):
     return a
 
 
+@app.post("/api/alerts/approve-all")
+def alerts_approve_all():
+    wait = [a for a in STATE["alerts"] if a["status"] == "waiting for underwriter"]
+    for a in wait:
+        alert_approve(a["id"], notify=False)
+    if wait:
+        slack.send(slack.batch_approved(wait, BASE_URL))
+    return {"approved": len(wait)}
+
+
 @app.post("/api/alerts/{aid}/approve")
-def alert_approve(aid: str):
+def alert_approve(aid: str, notify: bool = True):
     a = _alert(aid)
     a.update(status="sent", to="CISO, CEO, CTO", approved_by="underwriter", t=time.strftime("%H:%M"))
-    a["delivery"] = slack.send(slack.customer_alert(a, BASE_URL))
+    if notify:
+        a["delivery"] = slack.send(slack.customer_alert(a, BASE_URL))
     log(f"Underwriter approved the alert for {a['name']}. Sent on Slack to CISO, CEO, CTO.")
     return a
 
