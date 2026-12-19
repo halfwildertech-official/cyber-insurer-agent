@@ -1,5 +1,7 @@
 # Cyber Insurer Agent
 
+**Live dashboard:** https://court-companies-thomson-fair.trycloudflare.com  
+**Customer portal:** https://court-companies-thomson-fair.trycloudflare.com/portal  
 **Demo video (3 min):** https://halfwildertech-official.github.io/cyber-insurer-agent/media/demo.mp4
 
 ## The problem
