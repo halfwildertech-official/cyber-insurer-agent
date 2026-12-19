@@ -1,0 +1,1849 @@
+[
+ {
+  "id": "C01",
+  "name": "Northwind Freight",
+  "industry": "Logistics",
+  "headcount": 260,
+  "records_held": 4000000,
+  "data_type": "customer PII",
+  "frameworks": [
+   "SOC 2 Type II",
+   "VPAT / WCAG 2.2",
+   "PDPL (Saudi)"
+  ],
+  "soc2_period_end": "2026-06",
+  "opinion": "unqualified",
+  "subservice_orgs_listed": [
+   "Amazon Web Services",
+   "Okta",
+   "Atlassian Cloud",
+   "CircleCI",
+   "Snowflake"
+  ],
+  "salesloft_truth": "public signal only (simulated Crustdata job-post match)",
+  "public_signal_note": "Job posts mention Salesloft for the SDR team (simulated)",
+  "controls": [
+   {
+    "id": "CUEC-AW1",
+    "vendor": "Amazon Web Services",
+    "text": "Customer enables CloudTrail logging in all regions and reviews root account use.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK1",
+    "vendor": "Okta",
+    "text": "Customer enforces phishing-resistant MFA for all administrators.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK2",
+    "vendor": "Okta",
+    "text": "Customer reviews admin sessions and support-access grants at least monthly.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AT1",
+    "vendor": "Atlassian Cloud",
+    "text": "Customer enforces SSO and removes leavers within 1 business day.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-CC1",
+    "vendor": "CircleCI",
+    "text": "Customer stores secrets in a vault, not in CI environment variables, and can rotate all secrets within 24 hours.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SF1",
+    "vendor": "Snowflake",
+    "text": "Customer enforces MFA on every user account, including service users.",
+    "status": "exception noted"
+   },
+   {
+    "id": "CUEC-SF2",
+    "vendor": "Snowflake",
+    "text": "Customer applies network policies so accounts can only be reached from approved IP ranges.",
+    "status": "in place, tested, no exceptions"
+   }
+  ]
+ },
+ {
+  "id": "C02",
+  "name": "Bluepeak Health",
+  "industry": "Healthcare",
+  "headcount": 260,
+  "records_held": 20000,
+  "data_type": "patient health records",
+  "frameworks": [
+   "SOC 2 Type II",
+   "VPAT / WCAG 2.2",
+   "HIPAA"
+  ],
+  "soc2_period_end": "2026-06",
+  "opinion": "unqualified",
+  "subservice_orgs_listed": [
+   "Amazon Web Services",
+   "Okta",
+   "Atlassian Cloud",
+   "Snowflake"
+  ],
+  "salesloft_truth": "no",
+  "public_signal_note": "",
+  "controls": [
+   {
+    "id": "CUEC-AW1",
+    "vendor": "Amazon Web Services",
+    "text": "Customer enables CloudTrail logging in all regions and reviews root account use.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK1",
+    "vendor": "Okta",
+    "text": "Customer enforces phishing-resistant MFA for all administrators.",
+    "status": "exception noted"
+   },
+   {
+    "id": "CUEC-OK2",
+    "vendor": "Okta",
+    "text": "Customer reviews admin sessions and support-access grants at least monthly.",
+    "status": "exception noted"
+   },
+   {
+    "id": "CUEC-AT1",
+    "vendor": "Atlassian Cloud",
+    "text": "Customer enforces SSO and removes leavers within 1 business day.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SF1",
+    "vendor": "Snowflake",
+    "text": "Customer enforces MFA on every user account, including service users.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SF2",
+    "vendor": "Snowflake",
+    "text": "Customer applies network policies so accounts can only be reached from approved IP ranges.",
+    "status": "in place, tested, no exceptions"
+   }
+  ]
+ },
+ {
+  "id": "C03",
+  "name": "Ostara Payments",
+  "industry": "Payments",
+  "headcount": 80,
+  "records_held": 250000,
+  "data_type": "card and bank data",
+  "frameworks": [
+   "SOC 2 Type II",
+   "HIPAA"
+  ],
+  "soc2_period_end": "2026-03",
+  "opinion": "unqualified",
+  "subservice_orgs_listed": [
+   "Amazon Web Services",
+   "Okta",
+   "Atlassian Cloud",
+   "Snowflake",
+   "Salesloft (incl. Drift)"
+  ],
+  "salesloft_truth": "listed in SOC 2",
+  "public_signal_note": "",
+  "controls": [
+   {
+    "id": "CUEC-AW1",
+    "vendor": "Amazon Web Services",
+    "text": "Customer enables CloudTrail logging in all regions and reviews root account use.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK1",
+    "vendor": "Okta",
+    "text": "Customer enforces phishing-resistant MFA for all administrators.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK2",
+    "vendor": "Okta",
+    "text": "Customer reviews admin sessions and support-access grants at least monthly.",
+    "status": "exception noted"
+   },
+   {
+    "id": "CUEC-AT1",
+    "vendor": "Atlassian Cloud",
+    "text": "Customer enforces SSO and removes leavers within 1 business day.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SF1",
+    "vendor": "Snowflake",
+    "text": "Customer enforces MFA on every user account, including service users.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SF2",
+    "vendor": "Snowflake",
+    "text": "Customer applies network policies so accounts can only be reached from approved IP ranges.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SL1",
+    "vendor": "Salesloft (incl. Drift)",
+    "text": "Customer limits the OAuth scopes granted to the Salesforce and Google integrations to the minimum needed.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SL2",
+    "vendor": "Salesloft (incl. Drift)",
+    "text": "Customer rotates integration tokens and API keys at least every 90 days and immediately after a vendor security notice.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SL3",
+    "vendor": "Salesloft (incl. Drift)",
+    "text": "Customer monitors connected-app logins and data exports in its CRM and alerts on unusual volume.",
+    "status": "in place, tested, no exceptions"
+   }
+  ]
+ },
+ {
+  "id": "C04",
+  "name": "Kestrel Analytics",
+  "industry": "SaaS",
+  "headcount": 260,
+  "records_held": 4000000,
+  "data_type": "customer business data",
+  "frameworks": [
+   "SOC 2 Type II",
+   "HIPAA",
+   "ISO 27001"
+  ],
+  "soc2_period_end": "2025-11",
+  "opinion": "qualified",
+  "subservice_orgs_listed": [
+   "Amazon Web Services",
+   "Okta",
+   "Atlassian Cloud",
+   "Progress MOVEit Transfer",
+   "Salesloft (incl. Drift)"
+  ],
+  "salesloft_truth": "listed in SOC 2",
+  "public_signal_note": "",
+  "controls": [
+   {
+    "id": "CUEC-AW1",
+    "vendor": "Amazon Web Services",
+    "text": "Customer enables CloudTrail logging in all regions and reviews root account use.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK1",
+    "vendor": "Okta",
+    "text": "Customer enforces phishing-resistant MFA for all administrators.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK2",
+    "vendor": "Okta",
+    "text": "Customer reviews admin sessions and support-access grants at least monthly.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AT1",
+    "vendor": "Atlassian Cloud",
+    "text": "Customer enforces SSO and removes leavers within 1 business day.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-MV1",
+    "vendor": "Progress MOVEit Transfer",
+    "text": "Customer applies vendor critical patches within 72 hours.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-MV2",
+    "vendor": "Progress MOVEit Transfer",
+    "text": "Customer does not expose the admin interface to the public internet.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SL1",
+    "vendor": "Salesloft (incl. Drift)",
+    "text": "Customer limits the OAuth scopes granted to the Salesforce and Google integrations to the minimum needed.",
+    "status": "not in place"
+   },
+   {
+    "id": "CUEC-SL2",
+    "vendor": "Salesloft (incl. Drift)",
+    "text": "Customer rotates integration tokens and API keys at least every 90 days and immediately after a vendor security notice.",
+    "status": "not in place"
+   },
+   {
+    "id": "CUEC-SL3",
+    "vendor": "Salesloft (incl. Drift)",
+    "text": "Customer monitors connected-app logins and data exports in its CRM and alerts on unusual volume.",
+    "status": "exception noted"
+   }
+  ]
+ },
+ {
+  "id": "C05",
+  "name": "Lumen Dental Group",
+  "industry": "Healthcare",
+  "headcount": 80,
+  "records_held": 1200000,
+  "data_type": "patient health records",
+  "frameworks": [
+   "SOC 2 Type II",
+   "CCPA",
+   "GDPR"
+  ],
+  "soc2_period_end": "2025-11",
+  "opinion": "unqualified",
+  "subservice_orgs_listed": [
+   "Amazon Web Services",
+   "Okta",
+   "Atlassian Cloud",
+   "ADP"
+  ],
+  "salesloft_truth": "no",
+  "public_signal_note": "",
+  "controls": [
+   {
+    "id": "CUEC-AW1",
+    "vendor": "Amazon Web Services",
+    "text": "Customer enables CloudTrail logging in all regions and reviews root account use.",
+    "status": "exception noted"
+   },
+   {
+    "id": "CUEC-OK1",
+    "vendor": "Okta",
+    "text": "Customer enforces phishing-resistant MFA for all administrators.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK2",
+    "vendor": "Okta",
+    "text": "Customer reviews admin sessions and support-access grants at least monthly.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AT1",
+    "vendor": "Atlassian Cloud",
+    "text": "Customer enforces SSO and removes leavers within 1 business day.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AD1",
+    "vendor": "ADP",
+    "text": "Customer removes payroll access for leavers within 1 business day.",
+    "status": "exception noted"
+   },
+   {
+    "id": "CUEC-AD2",
+    "vendor": "ADP",
+    "text": "Customer requires MFA for all payroll administrators.",
+    "status": "in place, tested, no exceptions"
+   }
+  ]
+ },
+ {
+  "id": "C06",
+  "name": "Harbor & Pine Legal",
+  "industry": "Legal",
+  "headcount": 3200,
+  "records_held": 4000000,
+  "data_type": "client legal files",
+  "frameworks": [
+   "SOC 2 Type II",
+   "VPAT / WCAG 2.2"
+  ],
+  "soc2_period_end": "2026-01",
+  "opinion": "unqualified",
+  "subservice_orgs_listed": [
+   "Amazon Web Services",
+   "Okta",
+   "Atlassian Cloud",
+   "ADP",
+   "CircleCI",
+   "Progress MOVEit Transfer"
+  ],
+  "salesloft_truth": "no",
+  "public_signal_note": "",
+  "controls": [
+   {
+    "id": "CUEC-AW1",
+    "vendor": "Amazon Web Services",
+    "text": "Customer enables CloudTrail logging in all regions and reviews root account use.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK1",
+    "vendor": "Okta",
+    "text": "Customer enforces phishing-resistant MFA for all administrators.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK2",
+    "vendor": "Okta",
+    "text": "Customer reviews admin sessions and support-access grants at least monthly.",
+    "status": "exception noted"
+   },
+   {
+    "id": "CUEC-AT1",
+    "vendor": "Atlassian Cloud",
+    "text": "Customer enforces SSO and removes leavers within 1 business day.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AD1",
+    "vendor": "ADP",
+    "text": "Customer removes payroll access for leavers within 1 business day.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AD2",
+    "vendor": "ADP",
+    "text": "Customer requires MFA for all payroll administrators.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-CC1",
+    "vendor": "CircleCI",
+    "text": "Customer stores secrets in a vault, not in CI environment variables, and can rotate all secrets within 24 hours.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-MV1",
+    "vendor": "Progress MOVEit Transfer",
+    "text": "Customer applies vendor critical patches within 72 hours.",
+    "status": "exception noted"
+   },
+   {
+    "id": "CUEC-MV2",
+    "vendor": "Progress MOVEit Transfer",
+    "text": "Customer does not expose the admin interface to the public internet.",
+    "status": "in place, tested, no exceptions"
+   }
+  ]
+ },
+ {
+  "id": "C07",
+  "name": "Corvid Robotics",
+  "industry": "Manufacturing",
+  "headcount": 80,
+  "records_held": 20000,
+  "data_type": "engineering IP",
+  "frameworks": [
+   "SOC 2 Type II",
+   "HIPAA"
+  ],
+  "soc2_period_end": "2026-09",
+  "opinion": "unqualified",
+  "subservice_orgs_listed": [
+   "Amazon Web Services",
+   "Okta",
+   "Atlassian Cloud",
+   "Snowflake",
+   "Progress MOVEit Transfer",
+   "ADP"
+  ],
+  "salesloft_truth": "no",
+  "public_signal_note": "",
+  "controls": [
+   {
+    "id": "CUEC-AW1",
+    "vendor": "Amazon Web Services",
+    "text": "Customer enables CloudTrail logging in all regions and reviews root account use.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK1",
+    "vendor": "Okta",
+    "text": "Customer enforces phishing-resistant MFA for all administrators.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK2",
+    "vendor": "Okta",
+    "text": "Customer reviews admin sessions and support-access grants at least monthly.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AT1",
+    "vendor": "Atlassian Cloud",
+    "text": "Customer enforces SSO and removes leavers within 1 business day.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SF1",
+    "vendor": "Snowflake",
+    "text": "Customer enforces MFA on every user account, including service users.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SF2",
+    "vendor": "Snowflake",
+    "text": "Customer applies network policies so accounts can only be reached from approved IP ranges.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-MV1",
+    "vendor": "Progress MOVEit Transfer",
+    "text": "Customer applies vendor critical patches within 72 hours.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-MV2",
+    "vendor": "Progress MOVEit Transfer",
+    "text": "Customer does not expose the admin interface to the public internet.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AD1",
+    "vendor": "ADP",
+    "text": "Customer removes payroll access for leavers within 1 business day.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AD2",
+    "vendor": "ADP",
+    "text": "Customer requires MFA for all payroll administrators.",
+    "status": "in place, tested, no exceptions"
+   }
+  ]
+ },
+ {
+  "id": "C08",
+  "name": "Saffron Foods",
+  "industry": "Food & beverage",
+  "headcount": 1600,
+  "records_held": 20000,
+  "data_type": "customer PII",
+  "frameworks": [
+   "SOC 2 Type II",
+   "ISO 27001"
+  ],
+  "soc2_period_end": "2025-11",
+  "opinion": "qualified",
+  "subservice_orgs_listed": [
+   "Amazon Web Services",
+   "Okta",
+   "Atlassian Cloud",
+   "Progress MOVEit Transfer",
+   "CircleCI"
+  ],
+  "salesloft_truth": "no",
+  "public_signal_note": "",
+  "controls": [
+   {
+    "id": "CUEC-AW1",
+    "vendor": "Amazon Web Services",
+    "text": "Customer enables CloudTrail logging in all regions and reviews root account use.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK1",
+    "vendor": "Okta",
+    "text": "Customer enforces phishing-resistant MFA for all administrators.",
+    "status": "exception noted"
+   },
+   {
+    "id": "CUEC-OK2",
+    "vendor": "Okta",
+    "text": "Customer reviews admin sessions and support-access grants at least monthly.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AT1",
+    "vendor": "Atlassian Cloud",
+    "text": "Customer enforces SSO and removes leavers within 1 business day.",
+    "status": "exception noted"
+   },
+   {
+    "id": "CUEC-MV1",
+    "vendor": "Progress MOVEit Transfer",
+    "text": "Customer applies vendor critical patches within 72 hours.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-MV2",
+    "vendor": "Progress MOVEit Transfer",
+    "text": "Customer does not expose the admin interface to the public internet.",
+    "status": "exception noted"
+   },
+   {
+    "id": "CUEC-CC1",
+    "vendor": "CircleCI",
+    "text": "Customer stores secrets in a vault, not in CI environment variables, and can rotate all secrets within 24 hours.",
+    "status": "exception noted"
+   }
+  ]
+ },
+ {
+  "id": "C09",
+  "name": "Tidewater Credit Union",
+  "industry": "Financial services",
+  "headcount": 420,
+  "records_held": 85000,
+  "data_type": "member financial data",
+  "frameworks": [
+   "SOC 2 Type II",
+   "HIPAA"
+  ],
+  "soc2_period_end": "2025-11",
+  "opinion": "unqualified",
+  "subservice_orgs_listed": [
+   "Amazon Web Services",
+   "Okta",
+   "Atlassian Cloud",
+   "ADP"
+  ],
+  "salesloft_truth": "no",
+  "public_signal_note": "",
+  "controls": [
+   {
+    "id": "CUEC-AW1",
+    "vendor": "Amazon Web Services",
+    "text": "Customer enables CloudTrail logging in all regions and reviews root account use.",
+    "status": "exception noted"
+   },
+   {
+    "id": "CUEC-OK1",
+    "vendor": "Okta",
+    "text": "Customer enforces phishing-resistant MFA for all administrators.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK2",
+    "vendor": "Okta",
+    "text": "Customer reviews admin sessions and support-access grants at least monthly.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AT1",
+    "vendor": "Atlassian Cloud",
+    "text": "Customer enforces SSO and removes leavers within 1 business day.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AD1",
+    "vendor": "ADP",
+    "text": "Customer removes payroll access for leavers within 1 business day.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AD2",
+    "vendor": "ADP",
+    "text": "Customer requires MFA for all payroll administrators.",
+    "status": "in place, tested, no exceptions"
+   }
+  ]
+ },
+ {
+  "id": "C10",
+  "name": "Meridian EdTech",
+  "industry": "Education",
+  "headcount": 140,
+  "records_held": 85000,
+  "data_type": "student records",
+  "frameworks": [
+   "SOC 2 Type II",
+   "GDPR",
+   "PDPL (Saudi)",
+   "VPAT / WCAG 2.2"
+  ],
+  "soc2_period_end": "2026-09",
+  "opinion": "unqualified",
+  "subservice_orgs_listed": [
+   "Amazon Web Services",
+   "Okta",
+   "Atlassian Cloud",
+   "ADP",
+   "Progress MOVEit Transfer"
+  ],
+  "salesloft_truth": "no",
+  "public_signal_note": "",
+  "controls": [
+   {
+    "id": "CUEC-AW1",
+    "vendor": "Amazon Web Services",
+    "text": "Customer enables CloudTrail logging in all regions and reviews root account use.",
+    "status": "exception noted"
+   },
+   {
+    "id": "CUEC-OK1",
+    "vendor": "Okta",
+    "text": "Customer enforces phishing-resistant MFA for all administrators.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK2",
+    "vendor": "Okta",
+    "text": "Customer reviews admin sessions and support-access grants at least monthly.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AT1",
+    "vendor": "Atlassian Cloud",
+    "text": "Customer enforces SSO and removes leavers within 1 business day.",
+    "status": "exception noted"
+   },
+   {
+    "id": "CUEC-AD1",
+    "vendor": "ADP",
+    "text": "Customer removes payroll access for leavers within 1 business day.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AD2",
+    "vendor": "ADP",
+    "text": "Customer requires MFA for all payroll administrators.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-MV1",
+    "vendor": "Progress MOVEit Transfer",
+    "text": "Customer applies vendor critical patches within 72 hours.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-MV2",
+    "vendor": "Progress MOVEit Transfer",
+    "text": "Customer does not expose the admin interface to the public internet.",
+    "status": "in place, tested, no exceptions"
+   }
+  ]
+ },
+ {
+  "id": "C11",
+  "name": "Quarry Labs",
+  "industry": "SaaS",
+  "headcount": 900,
+  "records_held": 20000,
+  "data_type": "customer business data",
+  "frameworks": [
+   "SOC 2 Type II",
+   "VPAT / WCAG 2.2"
+  ],
+  "soc2_period_end": "2026-06",
+  "opinion": "unqualified",
+  "subservice_orgs_listed": [
+   "Amazon Web Services",
+   "Okta",
+   "Atlassian Cloud",
+   "Snowflake",
+   "Progress MOVEit Transfer",
+   "ADP",
+   "Salesloft (incl. Drift)"
+  ],
+  "salesloft_truth": "listed in SOC 2",
+  "public_signal_note": "",
+  "controls": [
+   {
+    "id": "CUEC-AW1",
+    "vendor": "Amazon Web Services",
+    "text": "Customer enables CloudTrail logging in all regions and reviews root account use.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK1",
+    "vendor": "Okta",
+    "text": "Customer enforces phishing-resistant MFA for all administrators.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK2",
+    "vendor": "Okta",
+    "text": "Customer reviews admin sessions and support-access grants at least monthly.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AT1",
+    "vendor": "Atlassian Cloud",
+    "text": "Customer enforces SSO and removes leavers within 1 business day.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SF1",
+    "vendor": "Snowflake",
+    "text": "Customer enforces MFA on every user account, including service users.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SF2",
+    "vendor": "Snowflake",
+    "text": "Customer applies network policies so accounts can only be reached from approved IP ranges.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-MV1",
+    "vendor": "Progress MOVEit Transfer",
+    "text": "Customer applies vendor critical patches within 72 hours.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-MV2",
+    "vendor": "Progress MOVEit Transfer",
+    "text": "Customer does not expose the admin interface to the public internet.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AD1",
+    "vendor": "ADP",
+    "text": "Customer removes payroll access for leavers within 1 business day.",
+    "status": "exception noted"
+   },
+   {
+    "id": "CUEC-AD2",
+    "vendor": "ADP",
+    "text": "Customer requires MFA for all payroll administrators.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SL1",
+    "vendor": "Salesloft (incl. Drift)",
+    "text": "Customer limits the OAuth scopes granted to the Salesforce and Google integrations to the minimum needed.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SL2",
+    "vendor": "Salesloft (incl. Drift)",
+    "text": "Customer rotates integration tokens and API keys at least every 90 days and immediately after a vendor security notice.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SL3",
+    "vendor": "Salesloft (incl. Drift)",
+    "text": "Customer monitors connected-app logins and data exports in its CRM and alerts on unusual volume.",
+    "status": "in place, tested, no exceptions"
+   }
+  ]
+ },
+ {
+  "id": "C12",
+  "name": "Brightline HR",
+  "industry": "HR software",
+  "headcount": 900,
+  "records_held": 4000000,
+  "data_type": "employee PII and payroll",
+  "frameworks": [
+   "SOC 2 Type II",
+   "CCPA"
+  ],
+  "soc2_period_end": "2026-09",
+  "opinion": "unqualified",
+  "subservice_orgs_listed": [
+   "Amazon Web Services",
+   "Okta",
+   "Atlassian Cloud",
+   "CircleCI",
+   "Progress MOVEit Transfer",
+   "Salesloft (incl. Drift)"
+  ],
+  "salesloft_truth": "listed in SOC 2",
+  "public_signal_note": "",
+  "controls": [
+   {
+    "id": "CUEC-AW1",
+    "vendor": "Amazon Web Services",
+    "text": "Customer enables CloudTrail logging in all regions and reviews root account use.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK1",
+    "vendor": "Okta",
+    "text": "Customer enforces phishing-resistant MFA for all administrators.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK2",
+    "vendor": "Okta",
+    "text": "Customer reviews admin sessions and support-access grants at least monthly.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AT1",
+    "vendor": "Atlassian Cloud",
+    "text": "Customer enforces SSO and removes leavers within 1 business day.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-CC1",
+    "vendor": "CircleCI",
+    "text": "Customer stores secrets in a vault, not in CI environment variables, and can rotate all secrets within 24 hours.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-MV1",
+    "vendor": "Progress MOVEit Transfer",
+    "text": "Customer applies vendor critical patches within 72 hours.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-MV2",
+    "vendor": "Progress MOVEit Transfer",
+    "text": "Customer does not expose the admin interface to the public internet.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SL1",
+    "vendor": "Salesloft (incl. Drift)",
+    "text": "Customer limits the OAuth scopes granted to the Salesforce and Google integrations to the minimum needed.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SL2",
+    "vendor": "Salesloft (incl. Drift)",
+    "text": "Customer rotates integration tokens and API keys at least every 90 days and immediately after a vendor security notice.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SL3",
+    "vendor": "Salesloft (incl. Drift)",
+    "text": "Customer monitors connected-app logins and data exports in its CRM and alerts on unusual volume.",
+    "status": "in place, tested, no exceptions"
+   }
+  ]
+ },
+ {
+  "id": "C13",
+  "name": "Ashgrove Insurance Brokers",
+  "industry": "Insurance broking",
+  "headcount": 900,
+  "records_held": 250000,
+  "data_type": "client PII",
+  "frameworks": [
+   "SOC 2 Type II",
+   "VPAT / WCAG 2.2"
+  ],
+  "soc2_period_end": "2025-11",
+  "opinion": "unqualified",
+  "subservice_orgs_listed": [
+   "Amazon Web Services",
+   "Okta",
+   "Atlassian Cloud",
+   "ADP",
+   "CircleCI"
+  ],
+  "salesloft_truth": "no",
+  "public_signal_note": "",
+  "controls": [
+   {
+    "id": "CUEC-AW1",
+    "vendor": "Amazon Web Services",
+    "text": "Customer enables CloudTrail logging in all regions and reviews root account use.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK1",
+    "vendor": "Okta",
+    "text": "Customer enforces phishing-resistant MFA for all administrators.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK2",
+    "vendor": "Okta",
+    "text": "Customer reviews admin sessions and support-access grants at least monthly.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AT1",
+    "vendor": "Atlassian Cloud",
+    "text": "Customer enforces SSO and removes leavers within 1 business day.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AD1",
+    "vendor": "ADP",
+    "text": "Customer removes payroll access for leavers within 1 business day.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AD2",
+    "vendor": "ADP",
+    "text": "Customer requires MFA for all payroll administrators.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-CC1",
+    "vendor": "CircleCI",
+    "text": "Customer stores secrets in a vault, not in CI environment variables, and can rotate all secrets within 24 hours.",
+    "status": "exception noted"
+   }
+  ]
+ },
+ {
+  "id": "C14",
+  "name": "Vela Travel",
+  "industry": "Travel",
+  "headcount": 1600,
+  "records_held": 85000,
+  "data_type": "traveller passports and PII",
+  "frameworks": [
+   "SOC 2 Type II",
+   "CCPA",
+   "HIPAA",
+   "ISO 27001"
+  ],
+  "soc2_period_end": "2026-01",
+  "opinion": "unqualified",
+  "subservice_orgs_listed": [
+   "Amazon Web Services",
+   "Okta",
+   "Atlassian Cloud",
+   "ADP",
+   "CircleCI"
+  ],
+  "salesloft_truth": "public signal only (simulated Crustdata job-post match)",
+  "public_signal_note": "Job posts mention Salesloft for the SDR team (simulated)",
+  "controls": [
+   {
+    "id": "CUEC-AW1",
+    "vendor": "Amazon Web Services",
+    "text": "Customer enables CloudTrail logging in all regions and reviews root account use.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK1",
+    "vendor": "Okta",
+    "text": "Customer enforces phishing-resistant MFA for all administrators.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK2",
+    "vendor": "Okta",
+    "text": "Customer reviews admin sessions and support-access grants at least monthly.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AT1",
+    "vendor": "Atlassian Cloud",
+    "text": "Customer enforces SSO and removes leavers within 1 business day.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AD1",
+    "vendor": "ADP",
+    "text": "Customer removes payroll access for leavers within 1 business day.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AD2",
+    "vendor": "ADP",
+    "text": "Customer requires MFA for all payroll administrators.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-CC1",
+    "vendor": "CircleCI",
+    "text": "Customer stores secrets in a vault, not in CI environment variables, and can rotate all secrets within 24 hours.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CC6.1",
+    "vendor": "(general)",
+    "text": "Integration tokens for third-party sales tools are stored in shared spreadsheets.",
+    "status": "exception noted"
+   }
+  ]
+ },
+ {
+  "id": "C15",
+  "name": "Ironbark Manufacturing",
+  "industry": "Manufacturing",
+  "headcount": 260,
+  "records_held": 250000,
+  "data_type": "engineering IP",
+  "frameworks": [
+   "SOC 2 Type II",
+   "HIPAA",
+   "GDPR"
+  ],
+  "soc2_period_end": "2026-06",
+  "opinion": "unqualified",
+  "subservice_orgs_listed": [
+   "Amazon Web Services",
+   "Okta",
+   "Atlassian Cloud",
+   "Progress MOVEit Transfer"
+  ],
+  "salesloft_truth": "no",
+  "public_signal_note": "",
+  "controls": [
+   {
+    "id": "CUEC-AW1",
+    "vendor": "Amazon Web Services",
+    "text": "Customer enables CloudTrail logging in all regions and reviews root account use.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK1",
+    "vendor": "Okta",
+    "text": "Customer enforces phishing-resistant MFA for all administrators.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK2",
+    "vendor": "Okta",
+    "text": "Customer reviews admin sessions and support-access grants at least monthly.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AT1",
+    "vendor": "Atlassian Cloud",
+    "text": "Customer enforces SSO and removes leavers within 1 business day.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-MV1",
+    "vendor": "Progress MOVEit Transfer",
+    "text": "Customer applies vendor critical patches within 72 hours.",
+    "status": "exception noted"
+   },
+   {
+    "id": "CUEC-MV2",
+    "vendor": "Progress MOVEit Transfer",
+    "text": "Customer does not expose the admin interface to the public internet.",
+    "status": "in place, tested, no exceptions"
+   }
+  ]
+ },
+ {
+  "id": "C16",
+  "name": "Juniper Clinics",
+  "industry": "Healthcare",
+  "headcount": 900,
+  "records_held": 20000,
+  "data_type": "patient health records",
+  "frameworks": [
+   "SOC 2 Type II",
+   "CCPA"
+  ],
+  "soc2_period_end": "2025-11",
+  "opinion": "unqualified",
+  "subservice_orgs_listed": [
+   "Amazon Web Services",
+   "Okta",
+   "Atlassian Cloud",
+   "Snowflake"
+  ],
+  "salesloft_truth": "no",
+  "public_signal_note": "",
+  "controls": [
+   {
+    "id": "CUEC-AW1",
+    "vendor": "Amazon Web Services",
+    "text": "Customer enables CloudTrail logging in all regions and reviews root account use.",
+    "status": "exception noted"
+   },
+   {
+    "id": "CUEC-OK1",
+    "vendor": "Okta",
+    "text": "Customer enforces phishing-resistant MFA for all administrators.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK2",
+    "vendor": "Okta",
+    "text": "Customer reviews admin sessions and support-access grants at least monthly.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AT1",
+    "vendor": "Atlassian Cloud",
+    "text": "Customer enforces SSO and removes leavers within 1 business day.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SF1",
+    "vendor": "Snowflake",
+    "text": "Customer enforces MFA on every user account, including service users.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SF2",
+    "vendor": "Snowflake",
+    "text": "Customer applies network policies so accounts can only be reached from approved IP ranges.",
+    "status": "exception noted"
+   }
+  ]
+ },
+ {
+  "id": "C17",
+  "name": "Polaris Media",
+  "industry": "Media",
+  "headcount": 260,
+  "records_held": 1200000,
+  "data_type": "subscriber PII",
+  "frameworks": [
+   "SOC 2 Type II",
+   "VPAT / WCAG 2.2"
+  ],
+  "soc2_period_end": "2025-11",
+  "opinion": "unqualified",
+  "subservice_orgs_listed": [
+   "Amazon Web Services",
+   "Okta",
+   "Atlassian Cloud",
+   "CircleCI",
+   "Progress MOVEit Transfer"
+  ],
+  "salesloft_truth": "public signal only (simulated Crustdata job-post match)",
+  "public_signal_note": "Job posts mention Salesloft for the SDR team (simulated)",
+  "controls": [
+   {
+    "id": "CUEC-AW1",
+    "vendor": "Amazon Web Services",
+    "text": "Customer enables CloudTrail logging in all regions and reviews root account use.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK1",
+    "vendor": "Okta",
+    "text": "Customer enforces phishing-resistant MFA for all administrators.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK2",
+    "vendor": "Okta",
+    "text": "Customer reviews admin sessions and support-access grants at least monthly.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AT1",
+    "vendor": "Atlassian Cloud",
+    "text": "Customer enforces SSO and removes leavers within 1 business day.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-CC1",
+    "vendor": "CircleCI",
+    "text": "Customer stores secrets in a vault, not in CI environment variables, and can rotate all secrets within 24 hours.",
+    "status": "exception noted"
+   },
+   {
+    "id": "CUEC-MV1",
+    "vendor": "Progress MOVEit Transfer",
+    "text": "Customer applies vendor critical patches within 72 hours.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-MV2",
+    "vendor": "Progress MOVEit Transfer",
+    "text": "Customer does not expose the admin interface to the public internet.",
+    "status": "in place, tested, no exceptions"
+   }
+  ]
+ },
+ {
+  "id": "C18",
+  "name": "Cinder Security",
+  "industry": "Security software",
+  "headcount": 260,
+  "records_held": 85000,
+  "data_type": "customer security logs",
+  "frameworks": [
+   "SOC 2 Type II",
+   "HIPAA",
+   "ISO 27001",
+   "PDPL (Saudi)"
+  ],
+  "soc2_period_end": "2025-11",
+  "opinion": "unqualified",
+  "subservice_orgs_listed": [
+   "Amazon Web Services",
+   "Okta",
+   "Atlassian Cloud",
+   "CircleCI",
+   "Progress MOVEit Transfer",
+   "ADP"
+  ],
+  "salesloft_truth": "no",
+  "public_signal_note": "",
+  "controls": [
+   {
+    "id": "CUEC-AW1",
+    "vendor": "Amazon Web Services",
+    "text": "Customer enables CloudTrail logging in all regions and reviews root account use.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK1",
+    "vendor": "Okta",
+    "text": "Customer enforces phishing-resistant MFA for all administrators.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK2",
+    "vendor": "Okta",
+    "text": "Customer reviews admin sessions and support-access grants at least monthly.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AT1",
+    "vendor": "Atlassian Cloud",
+    "text": "Customer enforces SSO and removes leavers within 1 business day.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-CC1",
+    "vendor": "CircleCI",
+    "text": "Customer stores secrets in a vault, not in CI environment variables, and can rotate all secrets within 24 hours.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-MV1",
+    "vendor": "Progress MOVEit Transfer",
+    "text": "Customer applies vendor critical patches within 72 hours.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-MV2",
+    "vendor": "Progress MOVEit Transfer",
+    "text": "Customer does not expose the admin interface to the public internet.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AD1",
+    "vendor": "ADP",
+    "text": "Customer removes payroll access for leavers within 1 business day.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AD2",
+    "vendor": "ADP",
+    "text": "Customer requires MFA for all payroll administrators.",
+    "status": "in place, tested, no exceptions"
+   }
+  ]
+ },
+ {
+  "id": "C19",
+  "name": "Fernhill Retail",
+  "industry": "Retail",
+  "headcount": 1600,
+  "records_held": 1200000,
+  "data_type": "card data and customer PII",
+  "frameworks": [
+   "SOC 2 Type II",
+   "CCPA",
+   "HIPAA"
+  ],
+  "soc2_period_end": "2026-06",
+  "opinion": "unqualified",
+  "subservice_orgs_listed": [
+   "Amazon Web Services",
+   "Okta",
+   "Atlassian Cloud",
+   "Snowflake"
+  ],
+  "salesloft_truth": "no",
+  "public_signal_note": "",
+  "controls": [
+   {
+    "id": "CUEC-AW1",
+    "vendor": "Amazon Web Services",
+    "text": "Customer enables CloudTrail logging in all regions and reviews root account use.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK1",
+    "vendor": "Okta",
+    "text": "Customer enforces phishing-resistant MFA for all administrators.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK2",
+    "vendor": "Okta",
+    "text": "Customer reviews admin sessions and support-access grants at least monthly.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AT1",
+    "vendor": "Atlassian Cloud",
+    "text": "Customer enforces SSO and removes leavers within 1 business day.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SF1",
+    "vendor": "Snowflake",
+    "text": "Customer enforces MFA on every user account, including service users.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SF2",
+    "vendor": "Snowflake",
+    "text": "Customer applies network policies so accounts can only be reached from approved IP ranges.",
+    "status": "in place, tested, no exceptions"
+   }
+  ]
+ },
+ {
+  "id": "C20",
+  "name": "Atlas Logistics",
+  "industry": "Logistics",
+  "headcount": 900,
+  "records_held": 85000,
+  "data_type": "shipment and customer PII",
+  "frameworks": [
+   "SOC 2 Type II",
+   "PDPL (Saudi)",
+   "ISO 27001"
+  ],
+  "soc2_period_end": "2026-03",
+  "opinion": "unqualified",
+  "subservice_orgs_listed": [
+   "Amazon Web Services",
+   "Okta",
+   "Atlassian Cloud",
+   "Snowflake",
+   "ADP",
+   "CircleCI"
+  ],
+  "salesloft_truth": "no",
+  "public_signal_note": "",
+  "controls": [
+   {
+    "id": "CUEC-AW1",
+    "vendor": "Amazon Web Services",
+    "text": "Customer enables CloudTrail logging in all regions and reviews root account use.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK1",
+    "vendor": "Okta",
+    "text": "Customer enforces phishing-resistant MFA for all administrators.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK2",
+    "vendor": "Okta",
+    "text": "Customer reviews admin sessions and support-access grants at least monthly.",
+    "status": "exception noted"
+   },
+   {
+    "id": "CUEC-AT1",
+    "vendor": "Atlassian Cloud",
+    "text": "Customer enforces SSO and removes leavers within 1 business day.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SF1",
+    "vendor": "Snowflake",
+    "text": "Customer enforces MFA on every user account, including service users.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SF2",
+    "vendor": "Snowflake",
+    "text": "Customer applies network policies so accounts can only be reached from approved IP ranges.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AD1",
+    "vendor": "ADP",
+    "text": "Customer removes payroll access for leavers within 1 business day.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AD2",
+    "vendor": "ADP",
+    "text": "Customer requires MFA for all payroll administrators.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-CC1",
+    "vendor": "CircleCI",
+    "text": "Customer stores secrets in a vault, not in CI environment variables, and can rotate all secrets within 24 hours.",
+    "status": "exception noted"
+   }
+  ]
+ },
+ {
+  "id": "C21",
+  "name": "Orchid Fintech",
+  "industry": "Fintech",
+  "headcount": 3200,
+  "records_held": 250000,
+  "data_type": "bank and identity data",
+  "frameworks": [
+   "SOC 2 Type II",
+   "CCPA",
+   "GDPR",
+   "VPAT / WCAG 2.2"
+  ],
+  "soc2_period_end": "2026-06",
+  "opinion": "qualified",
+  "subservice_orgs_listed": [
+   "Amazon Web Services",
+   "Okta",
+   "Atlassian Cloud",
+   "Progress MOVEit Transfer",
+   "CircleCI",
+   "Snowflake",
+   "Salesloft (incl. Drift)"
+  ],
+  "salesloft_truth": "listed in SOC 2",
+  "public_signal_note": "",
+  "controls": [
+   {
+    "id": "CUEC-AW1",
+    "vendor": "Amazon Web Services",
+    "text": "Customer enables CloudTrail logging in all regions and reviews root account use.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK1",
+    "vendor": "Okta",
+    "text": "Customer enforces phishing-resistant MFA for all administrators.",
+    "status": "exception noted"
+   },
+   {
+    "id": "CUEC-OK2",
+    "vendor": "Okta",
+    "text": "Customer reviews admin sessions and support-access grants at least monthly.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AT1",
+    "vendor": "Atlassian Cloud",
+    "text": "Customer enforces SSO and removes leavers within 1 business day.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-MV1",
+    "vendor": "Progress MOVEit Transfer",
+    "text": "Customer applies vendor critical patches within 72 hours.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-MV2",
+    "vendor": "Progress MOVEit Transfer",
+    "text": "Customer does not expose the admin interface to the public internet.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-CC1",
+    "vendor": "CircleCI",
+    "text": "Customer stores secrets in a vault, not in CI environment variables, and can rotate all secrets within 24 hours.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SF1",
+    "vendor": "Snowflake",
+    "text": "Customer enforces MFA on every user account, including service users.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SF2",
+    "vendor": "Snowflake",
+    "text": "Customer applies network policies so accounts can only be reached from approved IP ranges.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SL1",
+    "vendor": "Salesloft (incl. Drift)",
+    "text": "Customer limits the OAuth scopes granted to the Salesforce and Google integrations to the minimum needed.",
+    "status": "not in place"
+   },
+   {
+    "id": "CUEC-SL2",
+    "vendor": "Salesloft (incl. Drift)",
+    "text": "Customer rotates integration tokens and API keys at least every 90 days and immediately after a vendor security notice.",
+    "status": "exception noted"
+   },
+   {
+    "id": "CUEC-SL3",
+    "vendor": "Salesloft (incl. Drift)",
+    "text": "Customer monitors connected-app logins and data exports in its CRM and alerts on unusual volume.",
+    "status": "not in place"
+   }
+  ]
+ },
+ {
+  "id": "C22",
+  "name": "Granite Property",
+  "industry": "Real estate",
+  "headcount": 1600,
+  "records_held": 1200000,
+  "data_type": "tenant PII",
+  "frameworks": [
+   "SOC 2 Type II",
+   "PDPL (Saudi)",
+   "VPAT / WCAG 2.2",
+   "CCPA"
+  ],
+  "soc2_period_end": "2026-06",
+  "opinion": "unqualified",
+  "subservice_orgs_listed": [
+   "Amazon Web Services",
+   "Okta",
+   "Atlassian Cloud",
+   "CircleCI"
+  ],
+  "salesloft_truth": "no",
+  "public_signal_note": "",
+  "controls": [
+   {
+    "id": "CUEC-AW1",
+    "vendor": "Amazon Web Services",
+    "text": "Customer enables CloudTrail logging in all regions and reviews root account use.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK1",
+    "vendor": "Okta",
+    "text": "Customer enforces phishing-resistant MFA for all administrators.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK2",
+    "vendor": "Okta",
+    "text": "Customer reviews admin sessions and support-access grants at least monthly.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AT1",
+    "vendor": "Atlassian Cloud",
+    "text": "Customer enforces SSO and removes leavers within 1 business day.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-CC1",
+    "vendor": "CircleCI",
+    "text": "Customer stores secrets in a vault, not in CI environment variables, and can rotate all secrets within 24 hours.",
+    "status": "exception noted"
+   }
+  ]
+ },
+ {
+  "id": "C23",
+  "name": "Wren Marketing Cloud",
+  "industry": "Marketing software",
+  "headcount": 80,
+  "records_held": 4000000,
+  "data_type": "customer contact lists",
+  "frameworks": [
+   "SOC 2 Type II",
+   "CCPA",
+   "GDPR"
+  ],
+  "soc2_period_end": "2026-03",
+  "opinion": "unqualified",
+  "subservice_orgs_listed": [
+   "Amazon Web Services",
+   "Okta",
+   "Atlassian Cloud",
+   "Progress MOVEit Transfer",
+   "Salesloft (incl. Drift)"
+  ],
+  "salesloft_truth": "listed in SOC 2",
+  "public_signal_note": "",
+  "controls": [
+   {
+    "id": "CUEC-AW1",
+    "vendor": "Amazon Web Services",
+    "text": "Customer enables CloudTrail logging in all regions and reviews root account use.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK1",
+    "vendor": "Okta",
+    "text": "Customer enforces phishing-resistant MFA for all administrators.",
+    "status": "exception noted"
+   },
+   {
+    "id": "CUEC-OK2",
+    "vendor": "Okta",
+    "text": "Customer reviews admin sessions and support-access grants at least monthly.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AT1",
+    "vendor": "Atlassian Cloud",
+    "text": "Customer enforces SSO and removes leavers within 1 business day.",
+    "status": "exception noted"
+   },
+   {
+    "id": "CUEC-MV1",
+    "vendor": "Progress MOVEit Transfer",
+    "text": "Customer applies vendor critical patches within 72 hours.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-MV2",
+    "vendor": "Progress MOVEit Transfer",
+    "text": "Customer does not expose the admin interface to the public internet.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SL1",
+    "vendor": "Salesloft (incl. Drift)",
+    "text": "Customer limits the OAuth scopes granted to the Salesforce and Google integrations to the minimum needed.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SL2",
+    "vendor": "Salesloft (incl. Drift)",
+    "text": "Customer rotates integration tokens and API keys at least every 90 days and immediately after a vendor security notice.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SL3",
+    "vendor": "Salesloft (incl. Drift)",
+    "text": "Customer monitors connected-app logins and data exports in its CRM and alerts on unusual volume.",
+    "status": "in place, tested, no exceptions"
+   }
+  ]
+ },
+ {
+  "id": "C24",
+  "name": "Halcyon Biotech",
+  "industry": "Biotech",
+  "headcount": 900,
+  "records_held": 250000,
+  "data_type": "clinical trial data",
+  "frameworks": [
+   "SOC 2 Type II",
+   "VPAT / WCAG 2.2",
+   "ISO 27001"
+  ],
+  "soc2_period_end": "2026-03",
+  "opinion": "unqualified",
+  "subservice_orgs_listed": [
+   "Amazon Web Services",
+   "Okta",
+   "Atlassian Cloud",
+   "Snowflake",
+   "CircleCI"
+  ],
+  "salesloft_truth": "no",
+  "public_signal_note": "",
+  "controls": [
+   {
+    "id": "CUEC-AW1",
+    "vendor": "Amazon Web Services",
+    "text": "Customer enables CloudTrail logging in all regions and reviews root account use.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK1",
+    "vendor": "Okta",
+    "text": "Customer enforces phishing-resistant MFA for all administrators.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK2",
+    "vendor": "Okta",
+    "text": "Customer reviews admin sessions and support-access grants at least monthly.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AT1",
+    "vendor": "Atlassian Cloud",
+    "text": "Customer enforces SSO and removes leavers within 1 business day.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SF1",
+    "vendor": "Snowflake",
+    "text": "Customer enforces MFA on every user account, including service users.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SF2",
+    "vendor": "Snowflake",
+    "text": "Customer applies network policies so accounts can only be reached from approved IP ranges.",
+    "status": "exception noted"
+   },
+   {
+    "id": "CUEC-CC1",
+    "vendor": "CircleCI",
+    "text": "Customer stores secrets in a vault, not in CI environment variables, and can rotate all secrets within 24 hours.",
+    "status": "exception noted"
+   }
+  ]
+ },
+ {
+  "id": "C25",
+  "name": "Summit Accounting",
+  "industry": "Accounting",
+  "headcount": 140,
+  "records_held": 85000,
+  "data_type": "client financial records",
+  "frameworks": [
+   "SOC 2 Type II",
+   "CCPA"
+  ],
+  "soc2_period_end": "2025-11",
+  "opinion": "unqualified",
+  "subservice_orgs_listed": [
+   "Amazon Web Services",
+   "Okta",
+   "Atlassian Cloud",
+   "CircleCI",
+   "ADP",
+   "Snowflake"
+  ],
+  "salesloft_truth": "no",
+  "public_signal_note": "",
+  "controls": [
+   {
+    "id": "CUEC-AW1",
+    "vendor": "Amazon Web Services",
+    "text": "Customer enables CloudTrail logging in all regions and reviews root account use.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK1",
+    "vendor": "Okta",
+    "text": "Customer enforces phishing-resistant MFA for all administrators.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-OK2",
+    "vendor": "Okta",
+    "text": "Customer reviews admin sessions and support-access grants at least monthly.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AT1",
+    "vendor": "Atlassian Cloud",
+    "text": "Customer enforces SSO and removes leavers within 1 business day.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-CC1",
+    "vendor": "CircleCI",
+    "text": "Customer stores secrets in a vault, not in CI environment variables, and can rotate all secrets within 24 hours.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-AD1",
+    "vendor": "ADP",
+    "text": "Customer removes payroll access for leavers within 1 business day.",
+    "status": "exception noted"
+   },
+   {
+    "id": "CUEC-AD2",
+    "vendor": "ADP",
+    "text": "Customer requires MFA for all payroll administrators.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SF1",
+    "vendor": "Snowflake",
+    "text": "Customer enforces MFA on every user account, including service users.",
+    "status": "in place, tested, no exceptions"
+   },
+   {
+    "id": "CUEC-SF2",
+    "vendor": "Snowflake",
+    "text": "Customer applies network policies so accounts can only be reached from approved IP ranges.",
+    "status": "in place, tested, no exceptions"
+   }
+  ]
+ }
+]

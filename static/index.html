@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cyber insurer agent</title>
+<style>
+  :root { --bg:#0f1115; --card:#181b22; --line:#2a2f3a; --text:#e8eaf0; --muted:#9aa1b2; --red:#ff4d4f; --amber:#f5b041; --green:#3ecf8e; --blue:#5b8def; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 -apple-system, Segoe UI, Inter, sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; gap:16px; padding:14px 24px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--bg); z-index:5; }
+  header h1 { font-size:16px; margin:0; font-weight:600; }
+  header .tag { font-size:11px; color:var(--muted); border:1px solid var(--line); padding:2px 8px; border-radius:99px; }
+  .trigger { margin-left:auto; display:flex; gap:8px; align-items:center; }
+  input { background:var(--card); border:1px solid var(--line); color:var(--text); padding:8px 10px; border-radius:8px; width:220px; }
+  button { background:var(--card); color:var(--text); border:1px solid var(--line); padding:8px 12px; border-radius:8px; cursor:pointer; font:inherit; }
+  button:hover { border-color:var(--muted); }
+  button.primary { background:var(--red); border-color:var(--red); color:#fff; font-weight:600; }
+  button.ok { border-color:var(--green); color:var(--green); }
+  button.small { padding:4px 8px; font-size:12px; }
+  main { display:grid; grid-template-columns: 2fr 1fr; gap:16px; padding:16px 24px 40px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .card h2 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:0 0 12px; font-weight:600; }
+  .stats { display:flex; gap:24px; flex-wrap:wrap; }
+  .stat b { display:block; font-size:28px; font-weight:700; }
+  .stat span { color:var(--muted); font-size:12px; }
+  .red { color:var(--red); } .amber { color:var(--amber); } .green { color:var(--green); }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:500; font-size:12px; }
+  tr.row { cursor:pointer; } tr.row:hover td { background:#1e222b; }
+  .chip { font-size:11px; padding:2px 8px; border-radius:99px; font-weight:600; white-space:nowrap; }
+  .Urgent { background:rgba(255,77,79,.15); color:var(--red); } .Watch { background:rgba(245,176,65,.15); color:var(--amber); }
+  .Low { background:#252a35; color:var(--muted); } .Resolved { background:rgba(62,207,142,.15); color:var(--green); }
+  .Likely { color:var(--text); } .Mentioned { color:var(--amber); }
+  .detail td { background:#13161c; }
+  .duty { display:grid; grid-template-columns: 110px 1fr; gap:6px 12px; margin:8px 0; }
+  .res-failed { color:var(--red); font-weight:600; } .res-done { color:var(--green); } .res-not { color:var(--amber); }
+  .quote { color:var(--muted); font-style:italic; }
+  .muted { color:var(--muted); } .small { font-size:12px; }
+  .slack { border-left:4px solid var(--red); padding:10px 12px; background:#13161c; border-radius:6px; white-space:pre-wrap; font-size:13px; }
+  .log div { font-size:12px; color:var(--muted); padding:3px 0; border-bottom:1px dashed var(--line); }
+  .pill { display:inline-block; margin:2px 4px 2px 0; padding:2px 8px; border-radius:6px; background:#222733; font-size:12px; }
+  .victim { color:var(--red); font-size:11px; font-weight:600; }
+  pre { white-space:pre-wrap; background:#13161c; padding:10px; border-radius:8px; font-size:12px; }
+  .banner { padding:10px 24px; background:#1a1d24; color:var(--muted); font-size:12px; border-bottom:1px solid var(--line); }
+  .full { grid-column: 1 / -1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Cyber insurer agent</h1>
+  <span class="tag" id="mode">loading…</span>
+  <div class="trigger">
+    <input id="vendor" placeholder="Breached vendor, e.g. Salesloft" />
+    <button class="primary" onclick="fire()">Run breach check</button>
+  </div>
+</header>
+<div class="banner">Demo portfolio: 25 synthetic customer files (fictional companies). Outside-the-book companies and job-post counts are real Crustdata data. Quick triggers:
+  <button class="small" onclick="fire('Salesloft Drift')">Salesloft Drift</button>
+  <button class="small" onclick="fire('MOVEit')">MOVEit</button>
+  <button class="small" onclick="fire('Okta')">Okta</button>
+  <button class="small" onclick="fire('Deloitte')">Deloitte</button>
+</div>
+<main>
+  <section class="card full" id="bookCard">
+    <h2>The book</h2>
+    <div class="stats" id="bookStats"></div>
+  </section>
+
+  <section class="card" id="incident" style="display:none">
+    <h2 id="incTitle">Incident</h2>
+    <div class="stats" id="incStats"></div>
+    <p class="small muted" id="incDuties"></p>
+    <table><thead><tr><th>Band</th><th>Customer</th><th>Exposure</th><th>Vendor duties</th><th>Data at risk</th><th>Score</th><th>Reply</th></tr></thead>
+    <tbody id="rows"></tbody></table>
+  </section>
+
+  <aside style="display:flex;flex-direction:column;gap:16px">
+    <section class="card" id="alertCard" style="display:none">
+      <h2>Slack red alert</h2>
+      <div class="slack" id="slackPreview"></div>
+      <p><button class="primary" id="approveBtn" onclick="approve()">Underwriter: approve and send</button></p>
+      <p class="small muted" id="alertStatus"></p>
+    </section>
+    <section class="card" id="sevCard" style="display:none">
+      <h2>Severity feeds</h2>
+      <div id="sev" class="small"></div>
+    </section>
+    <section class="card">
+      <h2>Activity</h2>
+      <div class="log" id="log"></div>
+    </section>
+  </aside>
+
+  <section class="card" id="outsideCard" style="display:none">
+    <h2>Outside the book: same vendor (Crustdata)</h2>
+    <p class="small muted" id="outsideSrc"></p>
+    <div style="max-height:520px;overflow:auto"><table><thead><tr><th>Company</th><th>Job posts naming the vendor</th><th></th></tr></thead><tbody id="outside"></tbody></table></div>
+  </section>
+  <section class="card" id="draftCard" style="display:none">
+    <h2>Outreach draft (needs approval)</h2>
+    <pre id="draft"></pre>
+    <button class="ok" onclick="document.getElementById('draftStatus').textContent='Approved by a person. Queued (demo: not sent).'">Approve</button>
+    <span class="small muted" id="draftStatus"></span>
+  </section>
+
+  <section class="card">
+    <h2>Portfolio trends (anonymised)</h2>
+    <div id="trends" class="small"></div>
+  </section>
+  <section class="card">
+    <h2>Gaps for underwriter review</h2>
+    <div id="gaps" class="small"></div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let current = null;
+const api = (p, o={}) => fetch(p, {headers:{'Content-Type':'application/json'}, ...o}).then(r => r.json());
+
+async function boot() {
+  const d = await api('/api/load', {method:'POST'});
+  $('mode').textContent = (d.mode === 'llm' ? 'Claude reading files' : 'rules parser (offline)');
+  const vendors = Object.keys(d.vendor_map).length;
+  $('bookStats').innerHTML = `
+    <div class="stat"><b>${d.customers.length}</b><span>customer files read</span></div>
+    <div class="stat"><b>${vendors}</b><span>vendors mapped</span></div>
+    <div class="stat"><b class="green">${d.accuracy.vendor_pct}%</b><span>vendors found (${d.accuracy.vendors_found} vs answer key)</span></div>
+    <div class="stat"><b class="green">${d.accuracy.control_pct}%</b><span>control results correct (${d.accuracy.control_results_correct})</span></div>
+    <div class="stat"><b class="amber">${d.gaps.length}</b><span>gaps to review</span></div>`;
+  $('trends').innerHTML = d.trends.map(t => `<div style="margin-bottom:8px"><b>${t.customers} of ${t.of}</b> fail <span class="pill">${t.vendor}</span><br><span class="muted">${t.text}</span></div>`).join('');
+  $('gaps').innerHTML = d.gaps.map(g => `<div style="margin-bottom:6px"><span class="pill">${g.type}</span><b>${g.name}</b> <span class="muted">${g.detail}</span></div>`).join('');
+  const q = new URLSearchParams(location.search).get('vendor');
+  if (q) fire(q); else refreshLog();
+}
+
+async function fire(v) {
+  v = v || $('vendor').value; if (!v) return; $('vendor').value = v;
+  const r = await api('/api/trigger', {method:'POST', body: JSON.stringify({vendor: v})});
+  $('incident').style.display = 'block';
+  if (!r.known) {
+    current = null;
+    $('incTitle').textContent = `Incident: ${v}`;
+    $('incStats').innerHTML = `<div class="stat"><b class="green">0</b><span>alerts</span></div>`;
+    $('incDuties').textContent = r.message; $('rows').innerHTML = '';
+    ['alertCard','outsideCard','draftCard','sevCard'].forEach(i => $(i).style.display='none');
+    return refreshLog();
+  }
+  current = r; render(); loadAlert(); loadOutside(r.vendor); loadSeverity(r.vendor); refreshLog();
+}
+
+function render() {
+  const r = current, short = r.vendor.split(' (')[0];
+  const resolved = r.rows.filter(x => x.band === 'Resolved').length;
+  $('incTitle').textContent = `Incident: ${short} breach (${r.category})`;
+  $('incStats').innerHTML = `
+    <div class="stat"><b>${r.exposed}</b><span>of ${r.book_size} customers exposed</span></div>
+    <div class="stat"><b class="red">${r.rows.filter(x=>x.band==='Urgent').length}</b><span>urgent</span></div>
+    <div class="stat"><b class="amber">${r.rows.filter(x=>x.band==='Watch').length}</b><span>watch</span></div>
+    <div class="stat"><b class="green">${resolved}</b><span>resolved by customer</span></div>`;
+  $('incDuties').innerHTML = `<b>${short}'s customer duties</b> (from its SOC 2): ` + r.duties.map(d => `<span class="pill">${d.id}</span>${d.text}`).join(' ');
+  $('rows').innerHTML = r.rows.map((x, i) => `
+    <tr class="row" onclick="toggle(${i})">
+      <td><span class="chip ${x.band}">${x.band}</span></td>
+      <td><b>${x.name}</b><br><span class="small muted">${x.industry}</span></td>
+      <td class="${x.label}">${x.label}${x.undeclared_vendor ? '<br><span class="small amber">not declared</span>' : ''}</td>
+      <td>${x.failed ? `<span class="res-failed">${x.failed} failed</span> ` : ''}${x.not_evidenced ? `<span class="res-not">${x.not_evidenced} no evidence</span>` : ''}${!x.failed && !x.not_evidenced ? '<span class="res-done">all done</span>' : ''}</td>
+      <td class="small">${x.data_type}<br><span class="muted">${x.records_held.toLocaleString()} records</span></td>
+      <td><b>${x.score}</b></td>
+      <td class="small">${x.ack ? `<span class="green">${x.ack.status}</span>` : '<span class="muted">waiting</span>'}</td>
+    </tr>
+    <tr class="detail" id="d${i}" style="display:none"><td colspan="7">
+      <div class="small"><b>Why we think they use ${short}:</b> ${x.evidence.map(e => `<div class="quote">${e.source}: “${e.quote}”</div>`).join('')}</div>
+      <div class="duty small">${x.duties.map(d => `<div class="${d.result==='failed'?'res-failed':d.result==='done'?'res-done':'res-not'}">${d.result}</div><div>${d.text}<br><span class="muted">${d.evidence}</span></div>`).join('')}</div>
+      ${x.fix.length ? `<div class="small"><b>Ask the customer to fix:</b><ul>${x.fix.map(f=>`<li>${f}</li>`).join('')}</ul></div>` : ''}
+      <div id="ack"><b class="small">Customer reply:</b>
+        <button class="small ok" onclick="ack('${x.cid}','fixed')">Fixed</button>
+        <button class="small" onclick="ack('${x.cid}','not affected')">Not affected</button>
+        <button class="small" onclick="ack('${x.cid}','need help')">Need help</button></div>
+    </td></tr>`).join('');
+}
+function toggle(i) { const e = $('d'+i); e.style.display = e.style.display === 'none' ? '' : 'none'; }
+
+async function ack(cid, status) {
+  const note = status === 'fixed' ? 'Tokens rotated, OAuth scopes reduced; evidence attached.' : '';
+  await api('/api/ack', {method:'POST', body: JSON.stringify({cid, status, note})});
+  const s = await api('/api/state'); current = s.result; render(); refreshLog();
+}
+
+async function loadAlert() {
+  const s = await api('/api/state'); const p = s.alert.payload;
+  $('alertCard').style.display = 'block';
+  $('slackPreview').textContent = p.blocks[0].text.text + '\n\n' + p.blocks[1].text.text.replace(/\*/g,'').replace(/:red_circle:/g,'🔴');
+  $('alertStatus').textContent = 'Status: ' + s.alert.status; $('approveBtn').disabled = false;
+}
+async function approve() {
+  const a = await api('/api/approve', {method:'POST'});
+  $('alertStatus').textContent = 'Status: ' + a.status + (a.delivery && a.delivery.reason ? ' · ' + a.delivery.reason : '');
+  $('approveBtn').disabled = true; refreshLog();
+}
+
+async function loadOutside(v) {
+  const o = await api('/api/outside?vendor=' + encodeURIComponent(v));
+  if (!o.companies || !o.companies.length) { $('outsideCard').style.display='none'; return; }
+  $('outsideCard').style.display = 'block';
+  const vict = o.companies.filter(c => c.later_named_victim).length;
+  $('outsideSrc').innerHTML = `${o.source}. ${o.total_posts ? o.total_posts.toLocaleString() + ' job posts in total.' : ''}` + (vict ? ` <b class="red">${vict} of these ${o.companies.length} companies were later publicly named as victims.</b>` : '');
+  $('outside').innerHTML = o.companies.map(c => `<tr><td><b>${c.name}</b> <span class="muted small">${c.domain}</span>${c.later_named_victim ? `<br><span class="victim">Later named a Drift victim (${c.later_named_victim})</span>` : ''}</td><td>${c.posts}</td>
+    <td><button class="small" onclick="draft('${c.name.replace(/'/g,'')}','${v}')">Draft outreach</button></td></tr>`).join('');
+}
+async function draft(company, vendor) {
+  const d = await api(`/api/outreach?company=${encodeURIComponent(company)}&vendor=${encodeURIComponent(vendor)}`);
+  $('draftCard').style.display = 'block'; $('draft').textContent = d.draft; $('draftStatus').textContent = d.status;
+}
+
+async function loadSeverity(v) {
+  $('sevCard').style.display = 'block';
+  $('sev').innerHTML = '<span class="muted">Checking CISA KEV…</span>';
+  const k = await api('/api/kev?vendor=' + encodeURIComponent(v));
+  const list = (k.kev || []).filter(x => x.cve);
+  if (!list.length) {
+    $('sev').innerHTML = `<b>No CVE on the CISA exploited list for this vendor.</b><br><span class="muted">${(k.kev[0]||{}).error || 'Breach without a vulnerability ID (e.g. stolen tokens): CVSS and EPSS do not apply; ranking uses our evidence score.'}</span>`;
+    return;
+  }
+  $('sev').innerHTML = list.slice(0,4).map(x => `<div style="margin-bottom:6px"><b>${x.cve}</b> ${x.product} · KEV since ${x.added}${x.ransomware==='Known'?' · <span class="red">used by ransomware</span>':''}
+    <button class="small" onclick="vuln('${x.cve}', this)">CVSS + EPSS</button></div>`).join('');
+}
+async function vuln(cve, btn) {
+  btn.textContent = '…'; const d = await api('/api/vuln/' + cve);
+  btn.outerHTML = `<span>CVSS <b>${d.nvd && d.nvd.cvss || '?'}</b> · EPSS <b>${d.epss ? (d.epss.epss*100).toFixed(1)+'%' : '?'}</b> (30-day exploit chance)</span>`;
+}
+
+async function refreshLog() {
+  const s = await api('/api/state');
+  $('log').innerHTML = s.log.map(l => `<div>${l.t} · ${l.msg}</div>`).join('');
+}
+boot();
+</script>
+</body>
+</html>

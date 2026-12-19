@@ -1,0 +1,100 @@
+{
+ "vendors": {
+  "Salesloft (incl. Drift)": {
+   "category": "Sales engagement / chat",
+   "customer_duties": [
+    {
+     "id": "CUEC-SL1",
+     "text": "Customer limits the OAuth scopes granted to the Salesforce and Google integrations to the minimum needed."
+    },
+    {
+     "id": "CUEC-SL2",
+     "text": "Customer rotates integration tokens and API keys at least every 90 days and immediately after a vendor security notice."
+    },
+    {
+     "id": "CUEC-SL3",
+     "text": "Customer monitors connected-app logins and data exports in its CRM and alerts on unusual volume."
+    }
+   ]
+  },
+  "Okta": {
+   "category": "Identity",
+   "customer_duties": [
+    {
+     "id": "CUEC-OK1",
+     "text": "Customer enforces phishing-resistant MFA for all administrators."
+    },
+    {
+     "id": "CUEC-OK2",
+     "text": "Customer reviews admin sessions and support-access grants at least monthly."
+    }
+   ]
+  },
+  "Snowflake": {
+   "category": "Data warehouse",
+   "customer_duties": [
+    {
+     "id": "CUEC-SF1",
+     "text": "Customer enforces MFA on every user account, including service users."
+    },
+    {
+     "id": "CUEC-SF2",
+     "text": "Customer applies network policies so accounts can only be reached from approved IP ranges."
+    }
+   ]
+  },
+  "Progress MOVEit Transfer": {
+   "category": "File transfer",
+   "customer_duties": [
+    {
+     "id": "CUEC-MV1",
+     "text": "Customer applies vendor critical patches within 72 hours."
+    },
+    {
+     "id": "CUEC-MV2",
+     "text": "Customer does not expose the admin interface to the public internet."
+    }
+   ]
+  },
+  "ADP": {
+   "category": "Payroll",
+   "customer_duties": [
+    {
+     "id": "CUEC-AD1",
+     "text": "Customer removes payroll access for leavers within 1 business day."
+    },
+    {
+     "id": "CUEC-AD2",
+     "text": "Customer requires MFA for all payroll administrators."
+    }
+   ]
+  },
+  "CircleCI": {
+   "category": "CI/CD",
+   "customer_duties": [
+    {
+     "id": "CUEC-CC1",
+     "text": "Customer stores secrets in a vault, not in CI environment variables, and can rotate all secrets within 24 hours."
+    }
+   ]
+  },
+  "Amazon Web Services": {
+   "category": "Cloud hosting",
+   "customer_duties": [
+    {
+     "id": "CUEC-AW1",
+     "text": "Customer enables CloudTrail logging in all regions and reviews root account use."
+    }
+   ]
+  },
+  "Atlassian Cloud": {
+   "category": "Collaboration",
+   "customer_duties": [
+    {
+     "id": "CUEC-AT1",
+     "text": "Customer enforces SSO and removes leavers within 1 business day."
+    }
+   ]
+  }
+ }
+}

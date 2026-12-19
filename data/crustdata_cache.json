@@ -1,0 +1,20 @@
+{
+  "_note": "Real Crustdata job-search aggregation, pulled 19 Dec 2026: companies with job posts naming Salesloft between 1 Dec 2024 and 25 Aug 2025 (before the Drift breach was announced). Salesloft itself excluded.",
+  "Salesloft (incl. Drift)": {
+    "query": "content.description phrase 'Salesloft', date_added 2024-12-01..2025-08-25",
+    "total_posts": 4128,
+    "companies": [
+      ["impactmybiz.com","Impact Networking",155],["genesys.com","Genesys",75],["infuse.com","INFUSE",75],["blackbaud.com","Blackbaud",52],
+      ["classpass.com","ClassPass",50],["newsela.com","Newsela",47],["toptal.com","Toptal",47],["nielseniq.com","NielsenIQ",46],
+      ["ecovadis.com","EcoVadis",44],["sectigo.com","Sectigo",43],["appfolio.com","AppFolio",38],["ninjaone.com","NinjaOne",38],
+      ["justworks.com","Justworks",29],["trimble.com","Trimble",27],["clio.com","Clio",26],["affirm.com","Affirm",25],["shopify.com","Shopify",25],
+      ["absorbai.com","Absorb Software",23],["apartmentlist.com","Apartment List",22],["ssctech.com","SS&C Technologies",22],["ibm.com","IBM",20],
+      ["darktrace.com","Darktrace",19],["getmaintainx.com","MaintainX",18],["siriusxm.com","SiriusXM",16],["celonis.com","Celonis",15],
+      ["corsearch.com","Corsearch",15],["gomotive.com","Motive",14],["akamai.com","Akamai Technologies",13],["cloudflare.com","Cloudflare",13],
+      ["cyberark.com","CyberArk",12],["cyera.com","Cyera",12],["freshworks.com","Freshworks",12],["opentext.com","OpenText",11],
+      ["vestwell.com","Vestwell",11],["digicert.com","DigiCert",10],["dynatrace.com","Dynatrace",10],["emerson.com","Emerson",10],
+      ["spglobal.com","S&P Global",10],["whatnot.com","Whatnot",10],["servicetitan.com","ServiceTitan",9],["wrike.com","Wrike",9]
+    ],
+    "later_named_victims": {"cloudflare.com": "TechTarget list, Sep 2025", "cyberark.com": "TechTarget list, Sep 2025", "dynatrace.com": "TechTarget list, Sep 2025"}
+  }
+}
