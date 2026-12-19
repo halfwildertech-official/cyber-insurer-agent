@@ -128,10 +128,17 @@ def duty_check_llm(c: dict, vendor: str) -> list:
              "evidence": got[d["id"]].evidence if d["id"] in got else "Not assessed."} for d in duties]
 
 
+_DUTY = {}  # (cid, vendor, controls) -> findings: one Claude call per customer and vendor
+
+
 def duty_check(c, vendor, llm=False):
     if llm:
+        key = (c["id"], vendor, json.dumps(c["controls"], sort_keys=True))
+        if key in _DUTY:
+            return _DUTY[key]
         try:
-            return duty_check_llm(c, vendor)
+            _DUTY[key] = duty_check_llm(c, vendor)
+            return _DUTY[key]
         except Exception as e:
             print(f"[duty] LLM failed ({type(e).__name__}), using rules")
     return duty_check_rules(c, vendor)
@@ -142,6 +149,11 @@ def run_trigger(customers: dict, vendor: str, llm=False) -> dict:
     hits = {}
     for h in vmap.get(vendor, []):
         hits.setdefault(h["cid"], []).append(h)
+    if llm and vendor in VENDORS:  # warm the Claude duty checks in parallel
+        from concurrent.futures import ThreadPoolExecutor
+        todo = [customers[cid] for cid in hits if not customers[cid].get("synthetic_filler")]
+        with ThreadPoolExecutor(max_workers=10) as ex:
+            list(ex.map(lambda c: duty_check(c, vendor, True), todo))
     rows = []
     for cid, ev in hits.items():
         c = customers[cid]
@@ -233,6 +245,8 @@ def crustdata_live_companies(vendor: str):
                 buckets = a["buckets"]
         comps = [{"domain": b.get("key"), "name": b.get("company_name", b.get("key")), "posts": b.get("count", b.get("doc_count")),
                   "later_named_victim": None} for b in buckets if b.get("key")]
+        if not comps:
+            return None  # unexpected shape: use the saved real data instead
         return {"vendor": vendor, "source": "Crustdata live job search", "total_posts": j.get("total_count"), "companies": comps}
     except Exception as e:
         print(f"[crustdata] live call failed: {e}")

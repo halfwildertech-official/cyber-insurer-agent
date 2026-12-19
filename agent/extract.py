@@ -114,17 +114,30 @@ def use_llm_everywhere() -> bool:
     return os.environ.get("USE_LLM", "auto") == "1"
 
 
+_PARSED = {}  # (cid, text hash) -> record, so Reset demo doesn't re-read every file with Claude
+
+
 def load_portfolio() -> dict:
-    out, mode = {}, ("llm" if use_llm_everywhere() else "rules")
-    for p in sorted(REPORTS.glob("C*.md")):
-        cid = p.name.split("-")[0]
-        text = p.read_text()
+    import hashlib
+    from concurrent.futures import ThreadPoolExecutor
+    mode = "llm" if use_llm_everywhere() else "rules"
+    files = [(p.name.split("-")[0], p.read_text()) for p in sorted(REPORTS.glob("C*.md"))]
+
+    def one(item):
+        cid, text = item
+        key = (cid, hashlib.md5(text.encode()).hexdigest(), mode)
+        if key in _PARSED:
+            return cid, _PARSED[key]
         try:
             rec = parse_llm(cid, text) if mode == "llm" else parse_rules(cid, text)
         except Exception as e:  # network or key problem: never break the demo
             print(f"[extract] {cid}: LLM failed ({type(e).__name__}), using rules")
             rec = parse_rules(cid, text)
-        out[cid] = rec.model_dump()
+        _PARSED[key] = rec.model_dump()
+        return cid, _PARSED[key]
+
+    with ThreadPoolExecutor(max_workers=10 if mode == "llm" else 1) as ex:
+        out = dict(ex.map(one, files))
     from . import engine
     out.update(engine.generate_customers(len(out) + 1, int(os.environ.get("BOOK_SIZE", "300")) - len(out)))
     return {"mode": mode, "customers": out}
