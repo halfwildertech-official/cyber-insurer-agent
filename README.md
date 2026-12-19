@@ -3,6 +3,9 @@
 When a shared vendor is breached, an insurer finds out in minutes which insured customers depend on it,
 which of them haven't done their side of that vendor's security duties, and what to ask them to fix.
 
+## Demo video
+[Watch the 3-minute demo](https://github.com/halfwildertech-official/cyber-insurer-agent/raw/main/media/demo.mp4)
+
 ## Run
 ```
 python -m pip install -r requirements.txt
