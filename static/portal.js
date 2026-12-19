@@ -27,9 +27,9 @@ function render() {
     const fixList = a.fix.map((f) => `<li>${esc(f)}</li>`).join("");
     html += `<div class="card-body stack" style="border-bottom:1px solid var(--border)">
       <div class="row"><span class="who-tag">Alert · ${esc(a.t)}</span><span class="spacer"></span><span class="badge ${row?.ack ? "b-green" : "b-red"}">${row?.ack ? "Answered" : "Action needed"}</span></div>
-      <div class="alert-box"><h3>${esc(short(a.vendor))} was breached. Please check your setup.</h3>
-        <div><b>What happened:</b> ${esc(a.attack)}.</div>
-        <div><b>Why you:</b> your team uses ${esc(short(a.vendor))}. Your last SOC 2 shows ${a.failed} of the vendor's ${a.duties} customer duties not done${a.fix.length > a.failed ? ` and ${a.fix.length - a.failed} with no evidence` : ""}.</div>
+      <div class="alert-box"><h3>${esc(short(a.vendor))}, a supplier you use, was hacked. Please check your setup.</h3>
+        ${a.explain ? `<div><b>What ${esc(a.explain.vendor)} is:</b> ${esc(a.explain.what)}</div><div><b>What happened:</b> ${esc(a.explain.happened)}</div>` : `<div><b>What happened:</b> ${esc(a.attack)}.</div>`}
+        <div><b>Why you:</b> your team uses ${esc(short(a.vendor))}. Your last SOC 2 shows ${a.failed} of the vendor's ${a.duties} safety steps for customers not done${a.fix.length > a.failed ? ` and ${a.fix.length - a.failed} with no evidence` : ""}.</div>
         <div><b>Please do now:</b><ol style="margin:4px 0 0;padding-left:18px">${fixList}</ol></div>
         <div class="note">Sent to your CISO, CEO and CTO on Slack.</div></div>
       ${row?.ack ? `<div class="ok-box">${ic("check")} You answered “${esc(row.ack.status)}” at ${esc(row.ack.t)}${row.ack.proof ? ` with proof (${esc(row.ack.proof)})` : ""}. Your insurer can see it.</div>` : `

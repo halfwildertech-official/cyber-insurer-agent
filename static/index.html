@@ -12,11 +12,11 @@
     <div class="brand"><span class="brand-mark" data-icon="shield"></span><span>Cyber Insurer Agent</span></div>
     <nav class="nav" aria-label="Main">
       <a href="#live" data-view="live"><span data-icon="pulse"></span>Live run</a>
-      <a href="#exposed" data-view="exposed"><span data-icon="alert"></span>Exposed customers<span class="count" id="navExp"></span></a>
+      <a href="#exposed" data-view="exposed"><span data-icon="alert"></span>Customers at risk<span class="count" id="navExp"></span></a>
       <a href="#runs" data-view="runs"><span data-icon="list"></span>Agent runs<span class="count" id="navRuns"></span></a>
       <a href="#leads" data-view="leads"><span data-icon="globe"></span>CRM leads</a>
       <div class="nav-label">Insurer</div>
-      <a href="#book" data-view="book"><span data-icon="building"></span>Book<span class="count muted num" id="navBook"></span></a>
+      <a href="#book" data-view="book"><span data-icon="building"></span>Customers<span class="count muted num" id="navBook"></span></a>
       <a href="#activity" data-view="activity"><span data-icon="clock"></span>Audit trail</a>
       <div class="nav-label">Customer side</div>
       <a href="/portal" target="_blank" rel="noopener"><span data-icon="external"></span>Open customer portal</a>
@@ -41,6 +41,7 @@
     </header>
 
     <section class="view page" id="view-live">
+      <div class="card story" id="story"></div>
       <div class="grid g5" id="kpis"></div>
       <div class="flow" id="flow"></div>
       <div class="grid g-main">
@@ -53,9 +54,10 @@
       <div id="expEmpty"></div>
       <div id="expBody" class="stack" hidden>
         <div class="card" id="incHead"></div>
+        <div class="card" id="plain"></div>
         <div class="grid g-main">
           <div class="card">
-            <div class="card-head"><h2>Exposed customers</h2><span class="sub">Score = exposure × duty gap × impact</span>
+            <div class="card-head"><h2>Customers at risk</h2><span class="sub">Risk score = do they use it × safety steps skipped × how much sensitive data they hold</span>
               <span class="right"><div class="seg" id="bandFilter"></div></span></div>
             <div class="card-body flush"><table class="table" id="expTable"></table></div>
           </div>

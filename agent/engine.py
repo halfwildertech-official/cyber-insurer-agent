@@ -283,6 +283,43 @@ NOTICES = {
 }
 
 
+# ---------- plain-language explainer for people who don't know the breach ----------
+PLAIN_VENDOR = {
+    "Salesloft (incl. Drift)": "Salesloft is software sales teams use to email and call possible buyers. Drift is its chat bot on company websites. Both connect to Salesforce, where a company keeps its customer list and deals.",
+    "Okta": "Okta is the login service many companies use so staff sign in once to all their work apps.",
+    "Snowflake": "Snowflake is a cloud database where companies store large amounts of business data.",
+    "Progress MOVEit Transfer": "MOVEit is software companies use to send large files, such as payroll or patient files, to partners.",
+    "ADP": "ADP runs payroll: it holds staff names, bank details and salaries.",
+    "CircleCI": "CircleCI builds and tests a company's code automatically, so it holds keys to their systems.",
+    "Amazon Web Services": "AWS rents out the servers many companies run their apps and data on.",
+    "Atlassian Cloud": "Atlassian (Jira, Confluence) is where teams keep tickets, plans and internal notes.",
+    "Microsoft 365": "Microsoft 365 is company email, documents and calendars.",
+    "Google Workspace": "Google Workspace is company email (Gmail), documents and drive.",
+    "Slack": "Slack is the chat app teams use for internal messages.",
+    "Zoom": "Zoom is the video meeting app.",
+    "GitHub": "GitHub is where companies store their source code.",
+    "Cloudflare": "Cloudflare sits in front of a company's website to keep it fast and protected.",
+    "Zendesk": "Zendesk is the help desk where support teams answer customer tickets.",
+    "HubSpot": "HubSpot is a marketing and sales system that holds contact lists.",
+}
+PLAIN_HAPPENED = {
+    "Salesloft (incl. Drift)": "In August 2025 attackers stole the digital keys Drift used to log in to its customers' Salesforce. With those keys they copied customer records, and any passwords or keys stored in them, without needing anyone's password.",
+}
+
+
+def explain(vendor: str, path: str = "") -> dict:
+    """Four plain sentences so someone who never heard of this breach can follow it."""
+    v = vendor.split(" (")[0]
+    cat = VENDORS.get(vendor, {}).get("category", "software")
+    return {
+        "vendor": v,
+        "what": PLAIN_VENDOR.get(vendor, f"{v} is {cat.lower()} software that many companies use."),
+        "happened": PLAIN_HAPPENED.get(vendor, f"{v} was hacked. How the attackers got in: {path[:1].lower() + path[1:] if path else 'not stated yet'}."),
+        "why": f"When one supplier is hacked, every company that uses it can be hit at once. An insurer needs to know, within minutes, which of its customers use {v}, because those are the claims that could come next.",
+        "duties": f"{v}'s own security report lists steps each customer must take themselves, such as limiting what connected apps can reach. Customers who skipped those steps are hit hardest, so they go to the top.",
+    }
+
+
 def find_vendor_in_text(text: str, customers: dict = None):
     """Vendor named in a notice: known aliases first, then any vendor declared in any customer file."""
     import re

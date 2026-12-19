@@ -61,9 +61,9 @@ def list_runs():
 
 # ---------- intake ----------
 
-INTAKE_STEPS = [("receive", "Receive submission"), ("extract", "Extract text"), ("classify", "Identify documents"),
-                ("read", "Read vendors and controls"), ("map", "Map vendors to duty library"),
-                ("incident", "Check open incidents"), ("book", "Add to book")]
+INTAKE_STEPS = [("receive", "Receive the file"), ("extract", "Pull out the text"), ("classify", "Work out what kind of document it is"),
+                ("read", "Find the software they use and their security checks"), ("map", "Look up each supplier's rules for customers"),
+                ("incident", "Check against any hack already open"), ("book", "Add to our customer list")]
 
 
 def unpack(files):
@@ -139,7 +139,7 @@ def _intake(st, run, files, company, size):
                     for r in res["rows"]:
                         if r["cid"] in old and old[r["cid"]].get("ack"):
                             r.update(ack=old[r["cid"]]["ack"], band_before=r["band"], band=old[r["cid"]]["band"])
-                    res["signal"], res["attack"], res["kev"] = inc.get("signal"), inc.get("attack"), inc.get("kev", [])
+                    res["signal"], res["attack"], res["kev"], res["explain"] = inc.get("signal"), inc.get("attack"), inc.get("kev", []), inc.get("explain")
                     st["result"] = res
                     if hit and not any(a["cid"] == cid for a in st.get("alerts", [])):
                         st["alerts"] = st.get("alerts", []) + make_alerts(st, {**res, "rows": [hit]})
@@ -173,10 +173,10 @@ def _intake(st, run, files, company, size):
 
 # ---------- incident ----------
 
-INCIDENT_STEPS = [("signal", "Breach detected"), ("vendor", "Pull out vendor and attack path"),
-                  ("duties", "Load vendor's customer duties"), ("exposed", "Check every customer file, Crustdata and shared pool"),
-                  ("check", "Duty check"), ("rank", "Rank customers"), ("severity", "Check severity feeds"),
-                  ("alert", "Send alerts")]
+INCIDENT_STEPS = [("signal", "Hear about a hack"), ("vendor", "Work out which supplier was hacked and how"),
+                  ("duties", "Load the safety steps that supplier asks customers to take"), ("exposed", "Find which of our customers use it (their file, Crustdata, shared pool)"),
+                  ("check", "Check who skipped those safety steps"), ("rank", "Put customers in order of risk"), ("severity", "Check the US government list of flaws being exploited"),
+                  ("alert", "Warn the customers at risk")]
 
 
 def start_incident(st, text, source):
@@ -205,7 +205,7 @@ def make_alerts(st, res):
             continue
         a = {"id": r["cid"] + "-" + res["vendor"][:4], "cid": r["cid"], "name": r["name"], "band": r["band"],
              "label": r["label"], "vendor": res["vendor"], "t": time.strftime("%H:%M"), "failed": r["failed"],
-             "duties": len(r["duties"]), "fix": r["fix"], "attack": res.get("attack", ""), **rt}
+             "duties": len(r["duties"]), "fix": r["fix"], "attack": res.get("attack", ""), "explain": res.get("explain"), **rt}
         if rt["route"] == "auto" and rt["channel"] == "Slack":
             a["delivery"] = slack.send(slack.customer_alert(a, st["base_url"]))
         alerts.append(a)
@@ -248,6 +248,7 @@ def _incident(st, run, text, source):
         with Step(run, "check") as s:
             res = engine.run_trigger(cust, v, llm=extract.use_llm())
             res["attack"] = path
+            res["explain"] = engine.explain(v, path)
             lk = sum(r["label"] == "Likely" for r in res["rows"])
             s.done(f"{lk} Likely, {res['exposed'] - lk} Mentioned · {sum(r['failed'] for r in res['rows'])} duties failed, "
                    f"{sum(r['not_evidenced'] for r in res['rows'])} not evidenced")
@@ -327,8 +328,8 @@ def watcher(st):
 
 # ---------- shared warning (herd immunity) ----------
 
-WARN_STEPS = [("report", "Peer report received"), ("anon", "Anonymise"), ("pool", "Add to shared pool"),
-              ("match", "Match customers with the same setup"), ("send", "Send update with fixes")]
+WARN_STEPS = [("report", "A customer reports something suspicious"), ("anon", "Remove their name"), ("pool", "Save it to the shared warning pool"),
+              ("match", "Find customers with the same setup"), ("send", "Send them the warning and what to do")]
 
 
 def start_warning(st):
