@@ -40,6 +40,8 @@ def vendor_map(customers: dict) -> dict:
         for v in c["vendors"]:
             m.setdefault(v, []).append({"cid": cid, "source": "customer file", "quote": f"Listed in Section III: {v}"})
     for cid, sigs in PUBLIC.items():
+        if cid not in customers:
+            continue
         for s in sigs:
             m.setdefault(s["vendor"], []).append({"cid": cid, "source": s["source"], "quote": s["quote"]})
     return m

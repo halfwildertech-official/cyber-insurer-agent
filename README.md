@@ -7,8 +7,8 @@ Built on the day (all code written after 11:00 AM, 19 Dec 2026).
 
 ## Run
 ```
-pip install -r requirements.txt
-uvicorn server:app --port 8000
+python -m pip install -r requirements.txt
+python -m uvicorn server:app --port 8000
 # open http://localhost:8000  ->  click "Salesloft Drift"
 ```
 Optional (see `.env.example`): `ANTHROPIC_API_KEY` or `ant auth login` plus `USE_LLM=1` lets Claude read the files and run the duty check;
@@ -30,3 +30,12 @@ Optional (see `.env.example`): `ANTHROPIC_API_KEY` or `ant auth login` plus `USE
 
 ## Reused open source
 FastAPI, Uvicorn, Requests, Pydantic, Anthropic Python SDK. Public feeds: CISA KEV (GitHub mirror fallback), FIRST EPSS, NVD, ransomware.live.
+
+## Intake and live process view (v2)
+- Intake page: a customer submits their compliance pack (PDF, Markdown, text or zip). The agent runs 7 visible steps:
+  receive, extract text, identify documents (SOC 2, ISO 27001, GDPR, CCPA, PDPL, VPAT, HIPAA, PCI), read vendors and controls,
+  map vendors to the duty library, check open incidents, add to book.
+- Breach signal: 8 visible steps from signal to a drafted Slack alert waiting for approval.
+- Demo: one sample customer (C21 Orchid Fintech, set with DEMO_HOLDOUT) is held back. Run "Salesloft Drift", then submit the
+  sample pack: Orchid joins the open incident as Urgent and the alert updates.
+- Design system: static/app.css tokens at the top; all components use them.

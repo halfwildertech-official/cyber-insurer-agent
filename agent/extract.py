@@ -128,7 +128,9 @@ def accuracy(customers: dict) -> dict:
     key = json.loads((DATA / "sample-soc2" / "answer-key.json").read_text())
     v_ok = v_all = c_ok = c_all = 0
     for t in key:
-        got = customers.get(t["id"], {})
+        if t["id"] not in customers:
+            continue
+        got = customers[t["id"]]
         gv = set(got.get("vendors", []))
         for v in t["subservice_orgs_listed"]:
             v_all += 1
