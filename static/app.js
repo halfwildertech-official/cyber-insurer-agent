@@ -6,6 +6,35 @@ const api = async (path, opts = {}) => { const r = await fetch(path, opts); if (
 const post = (path, body) => api(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}) });
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2600); }
 
+// Polling re-renders every view: skip identical HTML so scroll position, hover and tooltips stay put.
+{
+  const d = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+  Object.defineProperty(Element.prototype, "innerHTML", {
+    get() { return d.get.call(this); },
+    set(v) { if (this.__html === v && this.isConnected) return; this.__html = v; d.set.call(this, v); },
+  });
+}
+
+// Flags: one small chip per notable fact. red = act, amber = check, blue = info, green = closed.
+const FLAG_IC = { red: "alert", amber: "alert", blue: "dot", green: "check" };
+const flag = (tone, text, t = "") => `<span class="flag f-${tone}"${t ? ` title="${esc(t)}"` : ""}>${ic(FLAG_IC[tone], 11)}${esc(text)}</span>`;
+function soc2Flag(c) {
+  if (!c?.period_end) return "";
+  const [y, m] = c.period_end.split("-").map(Number), end = new Date(y + 1, m - 1, 1), now = new Date();
+  const months = (end - now) / (30 * 864e5);
+  return months < 0 ? flag("red", "SOC 2 expired", `Report period ended ${c.period_end}; renewal overdue`) : months < 4 ? flag("amber", "SOC 2 expiring", `Expires ${end.toLocaleString("en", { month: "short", year: "numeric" })}`) : "";
+}
+function rowFlags(r) {
+  const c = S.book?.customers.find((x) => x.id === r.cid), a = (S.state.alerts || []).find((x) => x.cid === r.cid), f = [];
+  if (r.undeclared_vendor) f.push(flag("amber", "Not declared", "Vendor found by Crustdata or the shared pool but missing from their SOC 2"));
+  if (r.ack?.proof) f.push(flag("green", "Proof received"));
+  else if (r.ack) f.push(flag("green", r.ack.status[0].toUpperCase() + r.ack.status.slice(1)));
+  if (a?.status === "waiting for underwriter") f.push(flag("blue", "Needs review"));
+  if (c?.opinion === "qualified") f.push(flag("red", "Qualified opinion", "The auditor qualified their last SOC 2"));
+  f.push(soc2Flag(c));
+  return f.filter(Boolean).join("");
+}
+
 // One vocabulary everywhere.
 const BAND_CLS = { Urgent: "b-red", Watch: "b-amber", Low: "", Resolved: "b-green" };
 const bandOf = (r) => (r.band === "Resolved" ? (r.ack?.status === "not affected" ? "Not affected" : "Fixed") : r.band);
@@ -172,9 +201,9 @@ function renderExposed() {
   const rows = res.rows.filter((r) => S.band === "All" || (S.band === "Fixed" ? r.band === "Resolved" : r.band === S.band));
   const lim = S.showAll ? 999 : 30;
   $("#expTable").innerHTML = `<thead><tr><th>Customer</th><th>Exposure ${tip("Likely: two sources (SOC 2 plus Crustdata or shared pool). Mentioned: one source, reviewed by the underwriter first.")}</th><th>Duties ${tip("Steps the supplier's own SOC 2 says each customer must do. Failed means the customer's audit shows it was not done.")}</th><th>Score ${tip("100 × exposure × (0.25 + 0.75 × duty gap) × impact (data type, records, size).")}</th><th>Priority</th><th>Alert</th></tr></thead><tbody>
-    ${rows.slice(0, lim).map((r) => `<tr class="click ${r.band === "Resolved" ? "resolved" : ""}" data-cid="${r.cid}">
-      <td><div class="cell-title">${esc(r.name)}</div><div class="cell-sub">${esc(r.industry)} · ${r.records_held.toLocaleString()} records</div></td>
-      <td>${label(r.label)}${r.undeclared_vendor ? `<div class="cell-sub">Not declared</div>` : ""}</td>
+    ${rows.slice(0, lim).map((r) => `<tr class="click ${r.band === "Resolved" ? "resolved" : "f-" + r.band.toLowerCase()}" data-cid="${r.cid}">
+      <td><div class="cell-title">${esc(r.name)}</div><div class="cell-sub">${esc(r.industry)} · ${r.records_held.toLocaleString()} records</div>${(() => { const f = rowFlags(r); return f ? `<div class="flags">${f}</div>` : ""; })()}</td>
+      <td>${label(r.label)}</td>
       <td class="num" style="white-space:nowrap">${r.duties.length ? (r.failed ? `<span style="color:var(--red);font-weight:500">${r.failed} failed</span>` : `<span class="muted">0 failed</span>`) + `<div class="cell-sub">of ${r.duties.length}</div>` : `<span class="muted">No list</span>`}</td>
       <td><div class="score ${r.band === "Urgent" ? "u" : r.band === "Watch" ? "w" : ""}"><span class="bar"><i style="width:${Math.min(100, r.score)}%"></i></span><b>${r.score}</b></div></td>
       <td>${band(r)}</td>
@@ -236,8 +265,8 @@ function renderBook() {
   $("#bkGaps").innerHTML = b.gaps.length ? `<ul class="list">${b.gaps.slice(0, 60).map((g) => `<li><div class="grow"><div class="cell-title">${esc(g.name)}</div><div class="cell-sub wrap">${esc(g.detail)}</div></div><span class="badge ${GAPC[g.type] || ""}">${esc(g.type)}</span></li>`).join("")}</ul>` : `<div class="empty">No gaps.</div>`;
   const list = b.customers.filter((c) => !S.q || c.name.toLowerCase().includes(S.q));
   $("#custSub").textContent = `${b.customers.length} customers · read by ${b.mode}`;
-  $("#custBody").innerHTML = `<table class="table"><thead><tr><th>Customer</th><th>Data held</th><th>Frameworks</th><th class="r">Vendors</th><th>Report</th></tr></thead><tbody>
-    ${list.slice(0, 120).map((c) => `<tr><td><div class="cell-title">${esc(c.name)}</div><div class="cell-sub">${c.id} · ${esc(c.industry)}${c.synthetic_filler ? " · generated" : ""}</div></td>
+  $("#custBody").innerHTML = `<table class="table sticky"><thead><tr><th>Customer</th><th>Data held</th><th>Frameworks</th><th class="r">Vendors</th><th>Report</th></tr></thead><tbody>
+    ${list.slice(0, 120).map((c) => `<tr><td><div class="cell-title">${esc(c.name)}</div><div class="cell-sub">${c.id} · ${esc(c.industry)}${c.synthetic_filler ? " · generated" : ""}</div>${(() => { const f = [soc2Flag(c), c.controls?.some((x) => x.status !== "in place") ? flag("amber", ((n) => `${n} exception${n > 1 ? "s" : ""}`)(c.controls.filter((x) => x.status !== "in place").length), "Controls not in place in their last SOC 2") : ""].filter(Boolean).join(""); return f ? `<div class="flags">${f}</div>` : ""; })()}</td>
       <td><div class="cell-sub">${esc(c.data_type)}</div><div class="cell-sub num">${c.records_held.toLocaleString()} records</div></td>
       <td><div class="chips">${c.frameworks.slice(0, 3).map((f) => `<span class="badge plain">${esc(f)}</span>`).join("")}</div></td>
       <td class="r num">${c.vendors.length}</td>
@@ -262,11 +291,14 @@ function renderLeads() {
   $("#mkSub").textContent = `Crustdata job posts · ${(d.total_posts || 0).toLocaleString()} posts`;
   $("#mkBody").innerHTML = d.companies.length ? `
     <div class="banner">${ic("sparkle")} Each company gets a free exposure-check offer. A person approves every lead before it goes to the CRM.${victims ? ` <b style="margin-left:auto">${victims} of these were later publicly named as victims</b>` : ""}</div>
-    <div class="scroll" style="max-height:640px"><table class="table"><thead><tr><th>Company</th><th class="r">Job posts naming ${esc(short(v))}</th><th>Public record</th><th>Lead</th><th></th></tr></thead><tbody>
-    ${d.companies.map((c) => { const s = (S.state.outreach || {})[c.name]; return `<tr><td><div class="cell-title">${esc(c.name)}</div><div class="cell-sub">${esc(c.domain)}</div></td><td class="r num">${c.posts}</td>
-      <td>${c.later_named_victim ? `<span class="badge b-red">Named victim</span>` : `<span class="muted">—</span>`}</td>
+    <table class="table sticky"><thead><tr><th>Company</th><th>Job posts naming ${esc(short(v))}</th><th>Signals</th><th>Lead</th><th></th></tr></thead><tbody>
+    ${(() => { const mx = Math.max(...d.companies.map((c) => c.posts || 0), 1); return d.companies.map((c, i) => { const s = (S.state.outreach || {})[c.name];
+      const fl = [c.later_named_victim ? flag("red", "Named victim", c.later_named_victim) : "", i < 5 ? flag("amber", "High usage", "Top 5 by job posts naming the vendor") : "", s ? flag("green", "In CRM") : ""].filter(Boolean).join("");
+      return `<tr class="${c.later_named_victim ? "f-urgent" : ""}"><td><div class="cell-title">${esc(c.name)}</div><div class="cell-sub">${esc(c.domain)}</div></td>
+      <td><div class="score"><span class="bar"><i style="width:${Math.round(100 * (c.posts || 0) / mx)}%"></i></span><b>${c.posts}</b></div></td>
+      <td><div class="flags" style="margin:0">${fl || `<span class="muted">—</span>`}</div></td>
       <td>${s ? `<span class="badge b-green">${esc(s)}</span>` : `<span class="badge plain">Draft ready</span>`}</td>
-      <td class="r"><button class="btn btn-sm" data-outreach="${esc(c.name)}" data-domain="${esc(c.domain)}" data-posts="${c.posts}">${s ? "View" : "Review"}</button></td></tr>`; }).join("")}</tbody></table></div>`
+      <td class="r"><button class="btn btn-sm" data-outreach="${esc(c.name)}" data-domain="${esc(c.domain)}" data-posts="${c.posts}">${s ? "View" : "Review"}</button></td></tr>`; }).join(""); })()}</tbody></table>`
     : `<div class="empty">No market data for this vendor.</div>`;
 }
 
@@ -351,3 +383,6 @@ $("#submitBtn").onclick = async () => {
 $("#resetBtn").onclick = async () => { await post("/api/reset"); S.selRun = null; S.outside = {}; S.follow = null; await refreshBook(); await tick0(); toast("Demo reset"); };
 
 (async () => { paintIcons(); await refreshBook(); route(); tick(); })();
+
+// Keep sticky table headers just below the page header, whatever its height.
+new ResizeObserver(([e]) => document.documentElement.style.setProperty("--top-h", e.target.offsetHeight + "px")).observe(document.querySelector(".top"));
