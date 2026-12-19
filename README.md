@@ -2,7 +2,8 @@
 
 **Live dashboard:** https://court-companies-thomson-fair.trycloudflare.com  
 **Customer portal:** https://court-companies-thomson-fair.trycloudflare.com/portal  
-**Demo video (3 min):** https://halfwildertech-official.github.io/cyber-insurer-agent/media/demo.mp4
+**Demo video (3 min):** https://halfwildertech-official.github.io/cyber-insurer-agent/media/demo.mp4  
+**Full walkthrough (6 min):** https://halfwildertech-official.github.io/cyber-insurer-agent/media/demo-explained.mp4
 
 ## The problem
 A cyber insurer covers hundreds of companies. Almost all of them run on the same outside software: logins, email, sales tools.
