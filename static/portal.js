@@ -1,85 +1,122 @@
-// Customer portal: upload SOC 2, see the agent's reply, answer insurer alerts with proof.
+// Customer portal: upload a SOC 2, read the agent's reply, answer alerts with proof, act on shared warnings.
 const $ = (s) => document.querySelector(s);
-const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const CID = new URLSearchParams(location.search).get("c") || "C14";
-const P = { data: null, choice: null };
-const I = {
-  check: '<path d="M20 6L9 17l-5-5"/>', x: '<path d="M18 6L6 18M6 6l12 12"/>', loader: '<path d="M12 3a9 9 0 109 9"/>',
-  dot: '<circle cx="12" cy="12" r="3"/>', alert: '<path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
-  upload: '<path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/>', minus: '<path d="M5 12h14"/>',
-  building: '<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M10 21v-3h4v3"/>',
-  shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/>',
-};
-const ic = (n, s = 16) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I[n] || ""}</svg>`;
-document.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = ic(el.dataset.icon, el.classList.contains("ic") ? 20 : 16)));
-function toast(m) { const t = $("#toast"); t.textContent = m; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 2600); }
-
-function steps(run) {
-  const icon = { done: "check", warn: "alert", failed: "x", running: "loader", pending: "dot", skipped: "minus" };
-  return `<ol class="steps">${run.steps.map((s) => `<li class="step ${s.status === "warn" ? "done" : s.status}"><span class="dot">${ic(icon[s.status === "warn" ? "done" : s.status] || "dot", 14)}</span><div><div class="t">${esc(s.title)}</div></div><span class="ms"></span></li>`).join("")}</ol>`;
-}
+const params = new URLSearchParams(location.search);
+let CID = params.get("c") || "C14";
+const P = { data: null, proof: null };
+function toast(m) { const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2600); }
 
 function render() {
   const d = P.data; if (!d) return;
-  $("#co").textContent = d.name;
-  document.title = d.name + " · Security portal";
-  const run = d.run;
-  $("#uploadBody").hidden = !!run;
-  $("#runBody").innerHTML = run ? `${run.status === "running" ? steps(run) : ""}
-    ${run.summary?.reply ? `<div class="card-body" style="border-top:1px solid var(--border)"><div class="bubble"><span class="av">${ic("shield")}</span><div class="body">
-      <b class="big">${esc(run.summary.reply)}</b>
-      <ul style="margin:0;padding-left:18px">${run.summary.gaps.map((g) => `<li><b>${esc(g.type)}:</b> ${esc(g.text)}</li>`).join("")}</ul>
-      <div class="note" style="margin-top:var(--s2)">Your file is now on record with your insurer. We'll message you if a vendor you use is breached.</div></div></div></div>` : ""}` : "";
+  const isNew = CID === "new";
+  $("#co").textContent = isNew ? "New company" : d.name;
+  document.title = (isNew ? "New company" : d.name) + " · Security portal";
+  const run = d.run, a = d.alerts?.[0], row = d.row, w = d.warnings?.[0];
+  const openAlert = a && !row?.ack, openWarn = w && !w.is_done;
 
-  const w = (d.warnings || [])[0];
-  $("#warnPortal").hidden = !w;
-  if (w) $("#warnPortal").innerHTML = `<div class="card-head"><h2>Update from your insurer</h2><span class="right"><span class="badge b-amber plain">Synthetic sample</span><span class="cell-sub">${esc(w.t)}</span></span></div>
-    <div class="card-body stack">
-      <div><b>${esc(w.title)}</b></div>
-      <div>${esc(w.what_happened)} <span class="muted">(reported by ${esc(w.peer)}; we never share who)</span></div>
-      <div class="grid g2"><div><p class="section-title">What they did</p><ul style="margin:0;padding-left:18px">${w.peer_did.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>
-        <div><p class="section-title">Recommended for you</p><ul style="margin:0;padding-left:18px">${w.fixes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div></div>
-      ${w.is_done ? `<div class="ok-card">${ic("check")} Marked done. Your insurer has been told.</div>` : `<div class="row"><span class="spacer"></span><button class="btn btn-primary" data-wdone="${w.id}">${ic("check")}Done</button></div>`}
-    </div>`;
-  const a = d.alerts[0], row = d.row;
-  if (!a) { $("#alertsCard").innerHTML = `<div class="card-head"><h2>Alerts from your insurer</h2></div><div class="empty"><strong>No alerts</strong>You'll hear from us here, on Slack and by email if a vendor you rely on is breached.</div>`; return; }
-  const replied = row?.ack;
-  $("#alertsCard").innerHTML = `<div class="card-head"><h2>Alerts from your insurer</h2><span class="right"><span class="badge b-red">Sent to CISO, CEO, CTO · ${esc(a.t)}</span></span></div>
-    <div class="card-body stack">
-      <div class="alert-card"><h3>${esc(a.vendor.split(" (")[0])} breach: action needed</h3>
-        <div><b>What happened:</b> ${esc(a.attack)}</div>
-        <div>The vendor asks every customer to do ${a.duties} things. Your last SOC 2 shows ${a.failed} not done${a.fix.length > a.failed ? ` and ${a.fix.length - a.failed} with no evidence` : ""}. Please check these now:</div>
-        <ol style="margin:0;padding-left:18px">${a.fix.map((f) => `<li>${esc(f)}</li>`).join("")}</ol></div>
-      ${replied ? `<div class="ok-card">${ic("check")} You replied “${esc(replied.status)}” at ${esc(replied.t)}${replied.proof ? ` with proof (${esc(replied.proof)})` : ""}. Your insurer has been told.</div>` : `
+  // status strip
+  const file = run?.summary?.reply ? (run.summary.gaps.length ? `${run.summary.gaps.length} gap${run.summary.gaps.length > 1 ? "s" : ""} to fix` : "On record") : run ? "Reading…" : d.in_book ? "On record" : "Not uploaded";
+  $("#status").innerHTML = [
+    ["Security file", file],
+    ["Open alerts", openAlert ? `<span style="color:var(--red)">1 action needed</span>` : row?.ack ? `<span style="color:var(--green)">Fixed</span>` : "None"],
+    ["Updates", openWarn ? `<span style="color:var(--amber)">1 new warning</span>` : w ? `<span style="color:var(--green)">Done</span>` : "None"],
+  ].map(([l, v]) => `<div class="card"><div class="label">${l}</div><div class="value">${v}</div></div>`).join("");
+
+  // actions card: alert + warning
+  let html = "";
+  if (a) {
+    const fixList = a.fix.map((f) => `<li>${esc(f)}</li>`).join("");
+    html += `<div class="card-body stack" style="border-bottom:1px solid var(--border)">
+      <div class="row"><span class="who-tag">Alert · ${esc(a.t)}</span><span class="spacer"></span><span class="badge ${row?.ack ? "b-green" : "b-red"}">${row?.ack ? "Answered" : "Action needed"}</span></div>
+      <div class="alert-box"><h3>${esc(short(a.vendor))} was breached. Please check your setup.</h3>
+        <div><b>What happened:</b> ${esc(a.attack)}.</div>
+        <div><b>Why you:</b> your team uses ${esc(short(a.vendor))}. Your last SOC 2 shows ${a.failed} of the vendor's ${a.duties} customer duties not done${a.fix.length > a.failed ? ` and ${a.fix.length - a.failed} with no evidence` : ""}.</div>
+        <div><b>Please do now:</b><ol style="margin:4px 0 0;padding-left:18px">${fixList}</ol></div>
+        <div class="note">Sent to your CISO, CEO and CTO on Slack.</div></div>
+      ${row?.ack ? `<div class="ok-box">${ic("check")} You answered “${esc(row.ack.status)}” at ${esc(row.ack.t)}${row.ack.proof ? ` with proof (${esc(row.ack.proof)})` : ""}. Your insurer can see it.</div>` : `
       <div class="row" style="flex-wrap:wrap">
-        <label class="btn" style="cursor:pointer">${ic("upload")}<span id="proofName">Attach proof</span><input type="file" id="proof" hidden></label>
+        <label class="btn" style="cursor:pointer">${ic("upload")}<span id="proofName">${P.proof ? esc(P.proof.name) : "Attach proof"}</span><input type="file" id="proof" hidden></label>
+        <span class="note">For example a screenshot of rotated tokens or narrowed app access</span>
         <span class="spacer"></span>
         <button class="btn" data-reply="need help">Need help</button>
         <button class="btn" data-reply="not affected">Not affected</button>
         <button class="btn btn-primary" data-reply="fixed">${ic("check")}Fixed</button>
-      </div>`}
-    </div>`;
+      </div>`}</div>`;
+  }
+  if (w) {
+    html = `<div class="card-body stack" style="border-bottom:1px solid var(--border)">
+      <div class="row"><span class="who-tag">Shared warning · ${esc(w.t)}</span><span class="badge b-amber plain">Synthetic sample</span><span class="spacer"></span><span class="badge ${w.is_done ? "b-green" : "b-amber"}">${w.is_done ? "Done" : "New"}</span></div>
+      <div class="warn-box"><b>${esc(w.title)}</b>
+        <div>${esc(w.what_happened)}</div>
+        <div class="note">Reported by ${esc(w.peer)}. We never share who.</div>
+        <div class="grid g2" style="margin-top:4px"><div><p class="section-title">What they did</p><ul style="margin:0;padding-left:18px">${w.peer_did.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>
+          <div><p class="section-title">Do this too</p><ul style="margin:0;padding-left:18px">${w.fixes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div></div></div>
+      ${w.is_done ? `<div class="ok-box">${ic("check")} Marked done. Your insurer can see it.</div>` : `<div class="row"><span class="spacer"></span><button class="btn btn-primary" data-wdone="${w.id}">${ic("check")}Done</button></div>`}</div>` + html;
+  }
+  $("#actions").innerHTML = `<div class="card-head"><span class="muted">${ic("inbox")}</span><h2>From your insurer</h2><span class="sub">Alerts and warnings that need you</span></div>` +
+    (html || `<div class="empty"><strong>Nothing needs you</strong>If a vendor you use is breached, you'll hear here, on Slack and by email.</div>`);
+
+  // file card
+  $("#nameField").hidden = !isNew;
+  $("#uploadBody").hidden = !!run && !P.again;
+  $("#sampleBtn").hidden = !d.sample;
+  $("#runBody").innerHTML = run && !P.again ? `${run.status === "running" ? stepsHtml(run, { compact: true }) : ""}
+    ${run.summary?.reply ? `<div class="card-body"><div class="bubble"><span class="av">${ic("shield")}</span><div class="body">
+      <span class="big">${esc(run.summary.reply)}</span>
+      ${run.summary.gaps.length ? `<ul style="margin:0;padding-left:18px">${run.summary.gaps.map((g) => `<li>${esc(g.text)}.</li>`).join("")}</ul>` : ""}
+      ${run.summary.exceptions?.length ? `<p class="section-title" style="margin-top:var(--s3)">Control exceptions in your report</p><ul style="margin:0;padding-left:18px">${run.summary.exceptions.map((x) => `<li>${esc(x.id)}: ${esc(x.text)}</li>`).join("")}</ul>` : ""}
+      <div class="note" style="margin-top:var(--s2)">Your file is on record. We'll tell you if a vendor you use is breached.</div></div></div>
+      <div class="row" style="margin-top:var(--s3)"><span class="spacer"></span><button class="btn btn-sm" id="againBtn">Upload a new version</button></div></div>` : ""}` : "";
 }
 
+async function load() { P.data = await (await fetch(`/api/portal/${CID === "new" ? "new-placeholder" : CID}`)).json(); render(); }
 async function tick() {
-  try { P.data = await (await fetch(`/api/portal/${CID}`)).json(); if (!document.querySelector("#proof:focus")) render(); } catch (e) {}
+  try { await load(); } catch (e) {}
   setTimeout(tick, P.data?.run?.status === "running" ? 500 : 1500);
 }
 
-document.addEventListener("change", (e) => { if (e.target.id === "proof") { P.proof = e.target.files[0]; $("#proofName").textContent = P.proof ? P.proof.name : "Attach proof"; } if (e.target.id === "fileInput") upload([...e.target.files]); });
-document.addEventListener("click", async (e) => {
-  const wd = e.target.closest("[data-wdone]");
-  if (wd) { await fetch(`/api/portal/${CID}/warning/${wd.dataset.wdone}/done`, { method: "POST" }); toast("Thanks. Your insurer has been told."); return tick1(); }
-  const b = e.target.closest("[data-reply]"); if (!b) return;
-  if (b.dataset.reply === "fixed" && !P.proof) { toast("Attach proof first, for example a screenshot or a config export."); return; }
-  const fd = new FormData(); fd.append("cid", CID); fd.append("status", b.dataset.reply); if (P.proof) fd.append("proof", P.proof);
-  await fetch("/api/ack", { method: "POST", body: fd }); P.proof = null; toast("Reply sent to your insurer"); tick1();
+async function fillCompanies() {
+  const list = await (await fetch("/api/portal-list")).json();
+  $("#who").innerHTML = list.map((c) => `<option value="${c.cid}" ${c.cid === CID ? "selected" : ""}>${esc(c.name)}</option>`).join("") + `<option value="new" ${CID === "new" ? "selected" : ""}>+ New company</option>`;
+}
+$("#who").onchange = (e) => { CID = e.target.value; history.replaceState(null, "", `/portal?c=${CID}`); P.proof = null; load(); };
+$("#refreshBtn").onclick = async () => { await load(); await fillCompanies(); toast("Up to date"); };
+
+document.addEventListener("change", (e) => {
+  if (e.target.id === "proof") { P.proof = e.target.files[0]; $("#proofName").textContent = P.proof ? P.proof.name : "Attach proof"; }
+  if (e.target.id === "fileInput") upload([...e.target.files]);
 });
-async function tick1() { P.data = await (await fetch(`/api/portal/${CID}`)).json(); render(); }
-async function upload(files) { const fd = new FormData(); files.forEach((f) => fd.append("files", f)); await fetch(`/api/portal/${CID}/upload`, { method: "POST", body: fd }); tick1(); }
+document.addEventListener("click", async (e) => {
+  if (e.target.closest("#againBtn")) { P.data.run = null; $("#uploadBody").hidden = false; $("#runBody").innerHTML = ""; P.again = true; return; }
+  const wd = e.target.closest("[data-wdone]");
+  if (wd) { await fetch(`/api/portal/${CID}/warning/${wd.dataset.wdone}/done`, { method: "POST" }); toast("Marked done"); return load(); }
+  const b = e.target.closest("[data-reply]"); if (!b) return;
+  if (b.dataset.reply === "fixed" && !P.proof) { toast("Attach proof first, for example a screenshot"); return; }
+  const fd = new FormData(); fd.append("cid", CID); fd.append("status", b.dataset.reply); if (P.proof) fd.append("proof", P.proof);
+  const r = await fetch("/api/ack", { method: "POST", body: fd });
+  if (!r.ok) { toast("Could not send. Try Refresh."); return; }
+  P.proof = null; toast("Sent to your insurer"); load();
+});
+
+async function upload(files) {
+  if (!files.length) return;
+  P.again = false;
+  if (CID === "new") {
+    const name = $("#newName").value.trim();
+    if (!name) { toast("Type your company name first"); return; }
+    CID = (await (await fetch("/api/portal/new", { method: "POST" })).json()).cid;
+    const fd = new FormData(); files.forEach((f) => fd.append("files", f)); fd.append("company", name);
+    await fetch(`/api/portal/${CID}/upload`, { method: "POST", body: fd });
+    history.replaceState(null, "", `/portal?c=${CID}`);
+  } else {
+    const fd = new FormData(); files.forEach((f) => fd.append("files", f));
+    await fetch(`/api/portal/${CID}/upload`, { method: "POST", body: fd });
+  }
+  toast("File received"); load();
+}
 const drop = $("#drop");
 ["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
 ["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
 drop.addEventListener("drop", (e) => upload([...e.dataTransfer.files]));
-$("#sampleBtn").onclick = async () => { await fetch(`/api/portal/${CID}/sample`, { method: "POST" }); tick1(); };
-tick();
+$("#sampleBtn").onclick = async () => { P.again = false; await fetch(`/api/portal/${CID}/sample`, { method: "POST" }); toast("File received"); load(); };
+
+paintIcons(); fillCompanies(); tick();

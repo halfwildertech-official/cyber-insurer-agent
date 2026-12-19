@@ -987,7 +987,7 @@
    "HIPAA",
    "ISO 27001"
   ],
-  "soc2_period_end": "2026-01",
+  "soc2_period_end": "2026-03",
   "opinion": "unqualified",
   "subservice_orgs_listed": [
    "Amazon Web Services",
@@ -1045,6 +1045,10 @@
     "id": "CC6.1",
     "vendor": "(general)",
     "text": "Integration tokens for third-party sales tools are stored in shared spreadsheets.",
+    "status": "exception noted"
+   },
+   {
+    "id": "CC6.3",
     "status": "exception noted"
    }
   ]

@@ -1,7 +1,7 @@
 # SAMPLE - synthetic SOC 2 Type II report extract
 
 **Service organisation:** Vela Travel (Travel, about 1600 staff)
-**Review period ends:** 2026-01   **Auditor opinion:** unqualified
+**Review period ends:** 2026-03   **Auditor opinion:** unqualified
 **Other frameworks claimed:** CCPA, HIPAA, ISO 27001
 **Data held:** about 85,000 records of traveller passports and PII
 
@@ -24,7 +24,8 @@ The service organisation uses the following subservice organisations (carve-out 
 | CUEC-AD2 | ADP | Customer requires MFA for all payroll administrators. | in place, tested, no exceptions |
 | CUEC-CC1 | CircleCI | Customer stores secrets in a vault, not in CI environment variables, and can rotate all secrets within 24 hours. | in place, tested, no exceptions |
 | CC6.1 | (general) | Integration tokens for third-party sales tools are stored in shared spreadsheets. | exception noted |
+| CC6.3 | (general) | Any sales user can approve new connected-app access in the CRM. | exception noted |
 
-_Not in the report. Found outside it: Job posts mention Salesloft for the SDR team (simulated)_
+_Not in the report. Found outside it: job posts mention Salesloft, Drift and Salesforce for the sales team (simulated)_
 
 _Synthetic sample made for a hackathon demo. Not a real company or a real audit._

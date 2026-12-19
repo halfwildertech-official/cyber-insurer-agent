@@ -95,6 +95,118 @@
      "text": "Customer enforces SSO and removes leavers within 1 business day."
     }
    ]
+  },
+  "Microsoft 365": {
+   "category": "Productivity / email",
+   "customer_duties": [
+    {
+     "id": "CUEC-MS1",
+     "text": "Customer enforces MFA for all users and blocks legacy authentication."
+    },
+    {
+     "id": "CUEC-MS2",
+     "text": "Customer restricts which third-party apps users can consent to."
+    }
+   ],
+   "source": "Paraphrased from the vendor's public shared-responsibility guidance (demo library)"
+  },
+  "Google Workspace": {
+   "category": "Productivity / email",
+   "customer_duties": [
+    {
+     "id": "CUEC-GW1",
+     "text": "Customer enforces 2-step verification for all users."
+    },
+    {
+     "id": "CUEC-GW2",
+     "text": "Customer reviews third-party app access to Google data at least quarterly."
+    }
+   ],
+   "source": "Paraphrased from the vendor's public shared-responsibility guidance (demo library)"
+  },
+  "Slack": {
+   "category": "Messaging",
+   "customer_duties": [
+    {
+     "id": "CUEC-SK1",
+     "text": "Customer enforces SSO and removes leavers within 1 business day."
+    },
+    {
+     "id": "CUEC-SK2",
+     "text": "Customer approves apps and integrations before install."
+    }
+   ],
+   "source": "Paraphrased from the vendor's public shared-responsibility guidance (demo library)"
+  },
+  "Zoom": {
+   "category": "Video meetings",
+   "customer_duties": [
+    {
+     "id": "CUEC-ZM1",
+     "text": "Customer enforces SSO and MFA for admins."
+    },
+    {
+     "id": "CUEC-ZM2",
+     "text": "Customer applies vendor critical updates within 14 days."
+    }
+   ],
+   "source": "Paraphrased from the vendor's public shared-responsibility guidance (demo library)"
+  },
+  "GitHub": {
+   "category": "Code hosting",
+   "customer_duties": [
+    {
+     "id": "CUEC-GH1",
+     "text": "Customer requires MFA for all organisation members."
+    },
+    {
+     "id": "CUEC-GH2",
+     "text": "Customer rotates personal access tokens and deploy keys at least every 90 days."
+    }
+   ],
+   "source": "Paraphrased from the vendor's public shared-responsibility guidance (demo library)"
+  },
+  "Cloudflare": {
+   "category": "Network / CDN",
+   "customer_duties": [
+    {
+     "id": "CUEC-CF1",
+     "text": "Customer enforces MFA on the dashboard and limits API token scopes."
+    },
+    {
+     "id": "CUEC-CF2",
+     "text": "Customer rotates API tokens after any vendor security notice."
+    }
+   ],
+   "source": "Paraphrased from the vendor's public shared-responsibility guidance (demo library)"
+  },
+  "Zendesk": {
+   "category": "Customer support",
+   "customer_duties": [
+    {
+     "id": "CUEC-ZD1",
+     "text": "Customer enforces SSO for agents and removes leavers within 1 business day."
+    },
+    {
+     "id": "CUEC-ZD2",
+     "text": "Customer limits API token use and rotates tokens every 90 days."
+    }
+   ],
+   "source": "Paraphrased from the vendor's public shared-responsibility guidance (demo library)"
+  },
+  "HubSpot": {
+   "category": "Marketing CRM",
+   "customer_duties": [
+    {
+     "id": "CUEC-HS1",
+     "text": "Customer enforces 2FA for all users."
+    },
+    {
+     "id": "CUEC-HS2",
+     "text": "Customer reviews connected apps and private-app tokens quarterly."
+    }
+   ],
+   "source": "Paraphrased from the vendor's public shared-responsibility guidance (demo library)"
   }
  }
 }

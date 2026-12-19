@@ -3,128 +3,113 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vendor Exposure</title>
+<title>Cyber Insurer Agent</title>
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
 <div class="shell">
   <aside class="side">
-    <div class="brand"><span class="brand-mark" data-icon="shield"></span><span id="appName">Vendor Exposure</span></div>
+    <div class="brand"><span class="brand-mark" data-icon="shield"></span><span>Cyber Insurer Agent</span></div>
     <nav class="nav" aria-label="Main">
-      <a href="#overview" data-view="overview"><span data-icon="grid"></span>Overview</a>
-      <a href="#intake" data-view="intake"><span data-icon="inbox"></span>Intake<span class="count" id="navIntake"></span></a>
-      <a href="#incidents" data-view="incidents"><span data-icon="alert"></span>Incidents<span class="count" id="navInc"></span></a>
-      <a href="#market" data-view="market"><span data-icon="globe"></span>Market signal</a>
-      <div class="nav-label">Book</div>
-      <a href="#customers" data-view="customers"><span data-icon="building"></span>Customers<span class="count muted num" id="navCust"></span></a>
-      <a href="#activity" data-view="activity"><span data-icon="list"></span>Activity</a>
-      <div class="nav-label">Demo</div>
-      <a href="/portal?c=C14" target="_blank" rel="noopener" id="portalLink"><span data-icon="message"></span>Customer portal ↗</a>
+      <a href="#live" data-view="live"><span data-icon="pulse"></span>Live run</a>
+      <a href="#exposed" data-view="exposed"><span data-icon="alert"></span>Exposed customers<span class="count" id="navExp"></span></a>
+      <a href="#runs" data-view="runs"><span data-icon="list"></span>Agent runs<span class="count" id="navRuns"></span></a>
+      <a href="#leads" data-view="leads"><span data-icon="globe"></span>CRM leads</a>
+      <div class="nav-label">Insurer</div>
+      <a href="#book" data-view="book"><span data-icon="building"></span>Book<span class="count muted num" id="navBook"></span></a>
+      <a href="#activity" data-view="activity"><span data-icon="clock"></span>Audit trail</a>
+      <div class="nav-label">Customer side</div>
+      <a href="/portal" target="_blank" rel="noopener"><span data-icon="external"></span>Open customer portal</a>
     </nav>
     <div class="side-foot">
-      <div class="row"><span>Reading</span><span id="modeLabel">Rules</span></div>
-      <div class="row"><span>Monitoring</span><span>News · CISA KEV</span></div>
-      <button class="btn btn-ghost btn-sm" id="resetBtn"><span data-icon="refresh"></span>Reset demo</button>
+      <div class="row"><span>Files read by</span><span id="modeLabel">Rules</span></div>
+      <div class="row"><span>Slack</span><span id="slackLabel">Preview</span></div>
+      <button class="btn btn-sm" id="resetBtn"><span data-icon="refresh"></span>Reset demo</button>
     </div>
   </aside>
 
   <main class="main">
     <header class="top">
-      <div><h1 id="pageTitle">Overview</h1><p id="pageSub"></p></div>
+      <div><h1 id="pageTitle">Live run</h1><p id="pageSub"></p></div>
       <div class="actions">
-        <span class="badge b-green" id="watchChip">Watching vendor news · CISA KEV</span>
-        <input class="input" id="signalInput" placeholder="Backup: Salesloft Drift breached" style="width:250px" aria-label="Type a breach notice">
-        <button class="btn" id="signalBtn"><span data-icon="bolt"></span>Run</button>
+        <span class="badge b-green" id="watchChip">Watching vendor news and CISA list</span>
+        <form id="signalForm" class="row" autocomplete="off">
+          <input class="input" id="signalInput" placeholder="Report a breach, e.g. Salesloft Drift breached" style="width:300px" aria-label="Report a breach">
+          <button class="btn btn-primary" type="submit"><span data-icon="bolt"></span>Run check</button>
+        </form>
       </div>
     </header>
 
-    <!-- Overview -->
-    <section class="view page" id="view-overview">
-      <div class="grid g4" id="kpis"></div>
-      <div class="grid g2">
-        <div class="card">
-          <div class="card-head"><h2>Open incident</h2><span class="right"><a class="btn btn-sm" href="#incidents">View</a></span></div>
-          <div id="ovIncident"></div>
-        </div>
-        <div class="card">
-          <div class="card-head"><h2>Recent runs</h2><span class="right"><a class="btn btn-sm" href="#intake">View all</a></span></div>
-          <div id="ovRuns"></div>
-        </div>
+    <section class="view page" id="view-live">
+      <div class="grid g5" id="kpis"></div>
+      <div class="flow" id="flow"></div>
+      <div class="grid g-main">
+        <div class="card" id="nowCard"></div>
+        <div class="card"><div class="card-head"><h2>Audit trail</h2><span class="right"><a class="btn btn-sm" href="#activity">All</a></span></div><div id="feed"></div></div>
       </div>
-      <div class="grid g2">
-        <div class="card">
-          <div class="card-head"><h2>Most shared vendors</h2><span class="sub">Concentration across the book</span></div>
-          <div class="card-body flush scroll" id="ovVendors"></div>
-        </div>
-        <div class="card">
-          <div class="card-head"><h2>Book gaps</h2><span class="sub">Found while reading files</span></div>
-          <div class="card-body flush scroll" id="ovGaps"></div>
+    </section>
+
+    <section class="view page" id="view-exposed" hidden>
+      <div id="expEmpty"></div>
+      <div id="expBody" class="stack" hidden>
+        <div class="card" id="incHead"></div>
+        <div class="grid g-main">
+          <div class="card">
+            <div class="card-head"><h2>Exposed customers</h2><span class="sub">Score = exposure × duty gap × impact</span>
+              <span class="right"><div class="seg" id="bandFilter"></div></span></div>
+            <div class="card-body flush"><table class="table" id="expTable"></table></div>
+          </div>
+          <div class="stack">
+            <div class="card" id="warnCard" hidden></div>
+            <div class="card" id="inbox"></div>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- Intake -->
-    <section class="view page" id="view-intake" hidden>
+    <section class="view page" id="view-runs" hidden>
       <div class="card">
-        <div class="card-head"><h2>Submit a compliance pack</h2><span class="sub">SOC 2, ISO 27001, GDPR, CCPA, PDPL, VPAT. PDF, Markdown, text or a zip.</span></div>
+        <div class="card-head"><h2>Add a customer file</h2><span class="sub">The insurer can also upload a SOC 2 here. Customers use the portal.</span></div>
         <div class="card-body stack">
           <div class="row" style="gap:var(--s4);align-items:flex-end">
-            <label class="field" style="width:280px">Company name (optional)<input class="input" id="company" placeholder="Read from the files if empty"></label>
+            <label class="field" style="width:280px">Company name (optional)<input class="input" id="company" placeholder="Read from the file if empty"></label>
             <span class="spacer"></span>
-            <a class="btn" id="sampleDl" href="#" download><span data-icon="download"></span>Download sample SOC 2</a>
+            <a class="btn" id="sampleDl" href="#" download><span data-icon="download"></span>Download a sample SOC 2</a>
           </div>
           <label class="drop" id="drop">
             <input type="file" id="fileInput" multiple hidden accept=".pdf,.md,.txt,.zip,.json,.csv">
             <div class="ic" data-icon="upload"></div>
             <strong>Drop files here or click to browse</strong>
-            <span>Everything runs automatically: extract, identify, read, map vendors, check open incidents, add to book.</span>
+            <span>PDF, Markdown, text or a zip. SOC 2, ISO 27001, GDPR, CCPA, PDPL, VPAT.</span>
           </label>
-          <div class="chips" id="chosen"></div>
-          <div class="row"><span class="note">Files stay on this server. Sample data is synthetic.</span><span class="spacer"></span><button class="btn btn-primary" id="submitBtn" disabled><span data-icon="upload"></span>Start intake</button></div>
+          <div class="row"><div class="chips" id="chosen"></div><span class="spacer"></span><button class="btn btn-primary" id="submitBtn" disabled><span data-icon="upload"></span>Read files</button></div>
         </div>
       </div>
       <div class="grid g-runs">
-        <div class="card"><div class="card-head"><h2>Runs</h2></div><ul class="runs" id="runList"></ul></div>
+        <div class="card"><div class="card-head"><h2>Runs</h2><span class="sub">Newest first</span></div><ul class="runs" id="runList"></ul></div>
         <div class="card" id="runDetail"></div>
       </div>
     </section>
 
-    <!-- Incidents -->
-    <section class="view page" id="view-incidents" hidden>
-      <div id="incEmpty"></div>
-      <div id="incBody" class="stack" hidden>
-        <div class="card" id="incHead"></div>
-        <div class="grid g-main">
-          <div class="card">
-            <div class="card-head"><h2>Exposed customers</h2><span class="sub">Ranked by duty gap, exposure and data impact</span></div>
-            <div class="card-body flush"><table class="table" id="incTable"></table></div>
-          </div>
-          <div class="stack">
-            <div class="card" id="warnCard" hidden></div>
-            <div class="card" id="inbox"></div>
-            <div class="card" id="incRun"></div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Market -->
-    <section class="view page" id="view-market" hidden>
+    <section class="view page" id="view-leads" hidden>
       <div class="card">
-        <div class="card-head"><h2 id="mkTitle">Companies outside the book</h2><span class="sub" id="mkSub"></span></div>
+        <div class="card-head"><h2 id="mkTitle">CRM leads</h2><span class="sub" id="mkSub"></span></div>
         <div class="card-body flush" id="mkBody"></div>
       </div>
     </section>
 
-    <!-- Customers -->
-    <section class="view page" id="view-customers" hidden>
-      <div class="card"><div class="card-head"><h2>Customers in the book</h2><span class="sub" id="custSub"></span></div>
-        <div class="card-body flush" id="custBody"></div></div>
+    <section class="view page" id="view-book" hidden>
+      <div class="grid g4" id="bookKpis"></div>
+      <div class="grid g2">
+        <div class="card"><div class="card-head"><h2>Most shared vendors</h2><span class="sub">One breach here reaches many customers</span></div><div class="card-body flush scroll" id="bkVendors"></div></div>
+        <div class="card"><div class="card-head"><h2>File gaps</h2><span class="sub">Found while reading files</span></div><div class="card-body flush scroll" id="bkGaps"></div></div>
+      </div>
+      <div class="card"><div class="card-head"><h2>Customers</h2><span class="sub" id="custSub"></span><span class="right"><input class="input" id="custSearch" placeholder="Search" style="width:220px"></span></div>
+        <div class="card-body flush scroll" style="max-height:560px" id="custBody"></div></div>
     </section>
 
-    <!-- Activity -->
     <section class="view page" id="view-activity" hidden>
-      <div class="card"><div class="card-head"><h2>Activity</h2><span class="sub">Every automated step and human decision</span></div>
+      <div class="card"><div class="card-head"><h2>Audit trail</h2><span class="sub">Every automatic step and every human decision</span></div>
         <div class="card-body flush" id="actBody"></div></div>
     </section>
   </main>
@@ -133,6 +118,7 @@
 <div class="scrim" id="scrim"></div>
 <aside class="drawer" id="drawer" aria-hidden="true" role="dialog" aria-modal="true"></aside>
 <div class="toast" id="toast" role="status"></div>
+<script src="/static/icons.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>

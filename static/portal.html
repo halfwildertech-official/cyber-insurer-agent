@@ -3,41 +3,56 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Security portal</title>
+<title>Customer portal</title>
 <link rel="stylesheet" href="/static/app.css">
 <style>
-  .p-top { background: var(--surface); border-bottom: 1px solid var(--border); padding: var(--s4) var(--s6); display: flex; align-items: center; gap: var(--s3); }
-  .p-top .co { font-weight: 600; font-size: var(--fs-lg); }
-  .p-wrap { max-width: 880px; margin: 0 auto; padding: var(--s5) var(--s5) 64px; display: flex; flex-direction: column; gap: var(--s5); }
+  .p-top { background: var(--surface); border-bottom: 1px solid var(--border); padding: var(--s3) var(--s6); display: flex; align-items: center; gap: var(--s3); position: sticky; top: 0; z-index: 5; }
+  .p-top .co { font-weight: 600; font-size: var(--fs-lg); line-height: 1.2; }
+  .p-wrap { max-width: 920px; margin: 0 auto; padding: var(--s5) var(--s5) 64px; display: flex; flex-direction: column; gap: var(--s4); }
+  .status { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s3); }
+  .status .card { padding: var(--s4) var(--s5); }
+  .status .label { font-size: var(--fs-xs); color: var(--text-3); font-weight: 500; text-transform: uppercase; letter-spacing: .04em; }
+  .status .value { font-size: var(--fs-lg); font-weight: 600; margin-top: 4px; }
   .bubble { display: flex; gap: var(--s3); align-items: flex-start; }
   .bubble .av { width: 32px; height: 32px; border-radius: var(--r-md); background: var(--accent); color: #fff; display: grid; place-items: center; flex: none; }
   .bubble .body { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-lg); padding: var(--s3) var(--s4); flex: 1; }
-  .bubble .body b.big { display: block; font-size: var(--fs-lg); margin-bottom: var(--s2); }
-  .alert-card { border: 1px solid var(--red-line); background: var(--red-bg); border-radius: var(--r-lg); padding: var(--s5); display: flex; flex-direction: column; gap: var(--s3); }
-  .alert-card h3 { margin: 0; color: var(--red); font-size: var(--fs-lg); }
-  .ok-card { border: 1px solid var(--green-line); background: var(--green-bg); border-radius: var(--r-lg); padding: var(--s4) var(--s5); color: var(--green); font-weight: 500; }
+  .bubble .big { display: block; font-size: var(--fs-lg); font-weight: 600; margin-bottom: var(--s2); }
+  .alert-box { border: 1px solid var(--red-line); background: var(--red-bg); border-radius: var(--r-lg); padding: var(--s4) var(--s5); display: flex; flex-direction: column; gap: var(--s2); }
+  .alert-box h3 { margin: 0; color: var(--red); font-size: var(--fs-md); }
+  .warn-box { border: 1px solid var(--amber-line); background: var(--amber-bg); border-radius: var(--r-lg); padding: var(--s4) var(--s5); display: flex; flex-direction: column; gap: var(--s2); }
+  .ok-box { border: 1px solid var(--green-line); background: var(--green-bg); border-radius: var(--r-lg); padding: var(--s3) var(--s4); color: var(--green); font-weight: 500; display: flex; gap: var(--s2); align-items: center; }
+  .sec-num { width: 22px; height: 22px; border-radius: 50%; background: var(--accent-weak); color: var(--accent); font-size: var(--fs-xs); font-weight: 600; display: grid; place-items: center; flex: none; }
 </style>
 </head>
 <body>
-<header class="p-top"><span class="brand-mark" data-icon="building"></span><div><div class="co" id="co">…</div><div class="muted" style="font-size:var(--fs-sm)">Security portal · provided by your cyber insurer</div></div></header>
+<header class="p-top">
+  <span class="brand-mark" data-icon="building"></span>
+  <div><div class="co" id="co">…</div><div class="muted" style="font-size:var(--fs-xs)">Security portal from your cyber insurer · signed in as CISO</div></div>
+  <span class="spacer"></span>
+  <label class="muted" style="font-size:var(--fs-xs)" for="who">Company</label>
+  <select class="input" id="who" style="width:220px"></select>
+  <button class="btn" id="refreshBtn"><span data-icon="refresh"></span>Refresh</button>
+</header>
 <main class="p-wrap">
-  <div class="card" id="warnPortal" hidden></div>
-  <div class="card" id="alertsCard"></div>
-  <div class="card">
-    <div class="card-head"><h2>Your compliance files</h2><span class="sub">Upload your SOC 2 when applying or renewing</span></div>
+  <div class="status" id="status"></div>
+  <div class="card" id="actions"></div>
+  <div class="card" id="fileCard">
+    <div class="card-head"><span class="muted" data-icon="file"></span><h2>Your security file</h2><span class="sub">Upload your SOC 2 when you apply or renew</span></div>
     <div class="card-body stack" id="uploadBody">
+      <label class="field" id="nameField" hidden>Company name<input class="input" id="newName" placeholder="Your company name"></label>
       <label class="drop" id="drop">
         <input type="file" id="fileInput" multiple hidden accept=".pdf,.md,.txt,.zip">
         <div class="ic" data-icon="upload"></div>
         <strong>Drop your SOC 2 here or click to browse</strong>
         <span>PDF, Markdown, text or a zip with your whole pack (SOC 2, GDPR, CCPA, PDPL, VPAT)</span>
       </label>
-      <div class="row"><span class="note">Read by your insurer's agent. Sample data is synthetic.</span><span class="spacer"></span><button class="btn" id="sampleBtn">Use our sample SOC 2</button></div>
+      <div class="row"><span class="note">Read by your insurer's agent. Demo files are synthetic.</span><span class="spacer"></span><button class="btn" id="sampleBtn">Use the sample SOC 2</button></div>
     </div>
     <div id="runBody"></div>
   </div>
 </main>
 <div class="toast" id="toast" role="status"></div>
+<script src="/static/icons.js"></script>
 <script src="/static/portal.js"></script>
 </body>
 </html>

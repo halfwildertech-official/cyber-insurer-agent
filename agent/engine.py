@@ -14,6 +14,11 @@ TODAY = date(2026, 12, 19)
 
 # Keywords that tie a general control finding to a vendor duty (used by the rules matcher).
 DUTY_WORDS = {
+    "CUEC-MS1": ["mfa", "legacy auth"], "CUEC-MS2": ["consent", "third-party app"], "CUEC-GW1": ["2-step", "mfa"],
+    "CUEC-GW2": ["third-party app"], "CUEC-SK1": ["sso", "leaver"], "CUEC-SK2": ["app approval", "integration"],
+    "CUEC-ZM1": ["sso", "mfa"], "CUEC-ZM2": ["patch", "update"], "CUEC-GH1": ["mfa"], "CUEC-GH2": ["token", "deploy key"],
+    "CUEC-CF1": ["mfa", "api token"], "CUEC-CF2": ["rotate", "token"], "CUEC-ZD1": ["sso", "leaver"], "CUEC-ZD2": ["token"],
+    "CUEC-HS1": ["2fa", "mfa"], "CUEC-HS2": ["connected app", "token"],
     "CUEC-SL1": ["oauth", "scope"], "CUEC-SL2": ["token", "api key", "rotate"], "CUEC-SL3": ["connected-app", "export", "crm"],
     "CUEC-OK1": ["mfa", "admin"], "CUEC-OK2": ["admin session", "support access"],
     "CUEC-SF1": ["mfa", "service user"], "CUEC-SF2": ["network polic", "ip range"],
@@ -21,6 +26,15 @@ DUTY_WORDS = {
     "CUEC-AD1": ["leaver", "payroll access"], "CUEC-AD2": ["mfa", "payroll"],
     "CUEC-CC1": ["secret", "vault"], "CUEC-AW1": ["cloudtrail", "root"], "CUEC-AT1": ["sso", "leaver"],
 }
+
+
+def imperative(t: str) -> str:
+    """'Customer rotates tokens ...' -> 'Rotate tokens ...' for messages to customers."""
+    w = t.replace("Customer ", "", 1).split(" ", 1)
+    head, rest = w[0], (w[1] if len(w) > 1 else "")
+    head = {"does": "do"}.get(head, head[:-3] + "y" if head.endswith("ies") else head[:-1] if head.endswith("s") else head)
+    rest = rest.replace(" its ", " your ").replace(" and alerts on ", " and alert on ").replace(" and reviews ", " and review ").replace(" and removes ", " and remove ").replace(" and can ", " and make sure you can ")
+    return (head[:1].upper() + head[1:] + " " + rest).strip()
 
 
 def resolve_vendor(q: str):
@@ -56,7 +70,8 @@ def impact(c: dict) -> float:
     dt = c["data_type"].lower()
     sens = max([w for k, w in SENSITIVITY if k in dt] or [0.4])
     vol = min(1.0, max(0.2, math.log10(max(c["records_held"], 10)) / math.log10(4_000_000)))
-    return round(sens * vol, 3)
+    size = min(1.0, math.log10(max(c.get("headcount") or 10, 10)) / 4)  # headcount band
+    return round(sens * vol * (0.7 + 0.3 * size), 3)
 
 
 def duty_check_rules(c: dict, vendor: str) -> list:
@@ -132,24 +147,25 @@ def run_trigger(customers: dict, vendor: str, llm=False) -> dict:
         c = customers[cid]
         sources = {e["source"] for e in ev}
         label = "Likely" if ("customer file" in sources or len(sources) >= 2) else "Mentioned"
-        exposure = 1.0 if label == "Likely" else 0.6
-        duties = duty_check(c, vendor, llm and not c.get("synthetic_filler"))
+        exposure = 1.0 if label == "Likely" else 0.5
+        duties = duty_check(c, vendor, llm and not c.get("synthetic_filler")) if vendor in VENDORS else []
         n = max(len(duties), 1)
         failed = sum(d["result"] == "failed" for d in duties)
         missing = sum(d["result"] == "not evidenced" for d in duties)
-        gap = (failed + 0.6 * missing) / n
+        gap = (failed + 0.6 * missing) / n if duties else 0.5
         imp = impact(c)
         score = round(100 * exposure * (0.25 + 0.75 * gap) * imp)
-        band = "Urgent" if failed and score >= 25 else ("Watch" if (failed or missing) else "Low")
+        band = "Urgent" if failed and score >= 25 else ("Watch" if (failed or missing or (not duties and label == "Likely")) else "Low")
         undeclared = "customer file" not in sources
-        fix = [d["text"] for d in duties if d["result"] != "done"]
+        fix = [imperative(d["text"]) for d in duties if d["result"] != "done"]
         rows.append({"cid": cid, "name": c["name"], "industry": c["industry"], "label": label, "evidence": ev,
                      "duties": duties, "failed": failed, "not_evidenced": missing, "impact": imp, "score": score,
                      "band": band, "undeclared_vendor": undeclared, "data_type": c["data_type"],
                      "records_held": c["records_held"], "fix": fix, "ack": None})
     order = {"Urgent": 0, "Watch": 1, "Low": 2}
     rows.sort(key=lambda r: (order[r["band"]], -r["score"]))
-    return {"vendor": vendor, "category": VENDORS[vendor]["category"], "duties": VENDORS[vendor]["customer_duties"],
+    info = VENDORS.get(vendor, {"category": "Not in the duty library yet", "customer_duties": []})
+    return {"vendor": vendor, "category": info["category"], "duties": info["customer_duties"],
             "exposed": len(rows), "urgent": sum(r["band"] == "Urgent" for r in rows), "rows": rows,
             "book_size": len(customers)}
 
@@ -236,7 +252,10 @@ def outreach_draft(company: str, vendor: str) -> str:
 # ---------- breach notices: vendor + attack path ----------
 ALIASES = {"drift": "Salesloft (incl. Drift)", "salesloft": "Salesloft (incl. Drift)", "moveit": "Progress MOVEit Transfer",
            "okta": "Okta", "snowflake": "Snowflake", "circleci": "CircleCI", "adp": "ADP", "aws": "Amazon Web Services",
-           "amazon web services": "Amazon Web Services", "atlassian": "Atlassian Cloud", "jira": "Atlassian Cloud"}
+           "amazon web services": "Amazon Web Services", "atlassian": "Atlassian Cloud", "jira": "Atlassian Cloud",
+           "microsoft 365": "Microsoft 365", "office 365": "Microsoft 365", "microsoft": "Microsoft 365", "google workspace": "Google Workspace",
+           "gmail": "Google Workspace", "slack": "Slack", "zoom": "Zoom", "github": "GitHub", "cloudflare": "Cloudflare",
+           "zendesk": "Zendesk", "hubspot": "HubSpot"}
 ATTACK = {
     "Salesloft (incl. Drift)": "Stolen OAuth tokens from the Drift integration used to export data from customers' Salesforce",
     "Progress MOVEit Transfer": "SQL injection in the internet-facing MOVEit Transfer web app, files stolen",
@@ -246,6 +265,14 @@ ATTACK = {
     "ADP": "Account takeover of payroll admin logins",
     "Amazon Web Services": "Leaked access keys used against customer accounts",
     "Atlassian Cloud": "Stolen API tokens used to read tickets and pages",
+    "Microsoft 365": "Consent phishing: malicious app granted mailbox access",
+    "Google Workspace": "Malicious third-party app with broad Google data access",
+    "Slack": "Stolen session tokens used to read channels",
+    "Zoom": "Unpatched client flaw used for remote code execution",
+    "GitHub": "Leaked personal access tokens used to clone private repos",
+    "Cloudflare": "Stolen API tokens used to change DNS and access settings",
+    "Zendesk": "Stolen API tokens used to export support tickets",
+    "HubSpot": "Account takeover of CRM users without 2FA",
 }
 NOTICES = {
     "drift": ("Salesloft security update (replayed from 26 Aug 2025)",
@@ -256,12 +283,22 @@ NOTICES = {
 }
 
 
-def find_vendor_in_text(text: str):
-    low = text.lower()
-    for k, v in ALIASES.items():
-        if k in low:
+def find_vendor_in_text(text: str, customers: dict = None):
+    """Vendor named in a notice: known aliases first, then any vendor declared in any customer file."""
+    import re
+    low = " " + re.sub(r"[^a-z0-9 ]", " ", text.lower()) + " "
+    for k, v in sorted(ALIASES.items(), key=lambda x: -len(x[0])):
+        if f" {k} " in low:
             return v
-    return resolve_vendor(text)
+    v = resolve_vendor(text)
+    if v:
+        return v
+    for c in (customers or {}).values():
+        for name in c.get("vendors", []):
+            key = name.split(" (")[0].lower()
+            if len(key) >= 4 and f" {key} " in low:
+                return name
+    return None
 
 
 def attack_path(vendor: str, text: str) -> str:
@@ -274,22 +311,36 @@ def attack_path(vendor: str, text: str) -> str:
     return ATTACK.get(vendor, "Not stated in the notice")
 
 
-def customer_gaps(c: dict) -> list:
-    """What a customer sees right after upload: plain gaps in their own file."""
-    out = []
-    for x in c["controls"]:
-        if x["status"] != "in place":
-            out.append({"type": "Control gap", "text": f"{x['id']}: {x['text']} ({x['status']})"})
+def customer_gaps(c: dict) -> dict:
+    """What a customer sees right after upload. gaps = problems with the file itself; exceptions = failed controls."""
+    gaps = []
     for s in PUBLIC.get(c["id"], []):
-        if s["vendor"] not in c["vendors"] and s["vendor"].split(" (")[0] not in " ".join(c["vendors"]):
-            out.append({"type": "Undeclared vendor", "text": f"{s['vendor'].split(' (')[0]} is in use ({s['source'].split(' (')[0]}) but not listed in Section III"})
+        v = s["vendor"].split(" (")[0]
+        if s["vendor"] not in c["vendors"] and not any(v in x for x in c["vendors"]):
+            what = "Salesforce" if "salesforce" in s["quote"].lower() else v
+            gaps.append({"type": "Vendor not declared", "text": f"{what} is used by your team (seen in {s['source'].split(' (')[0]}s) but is not listed in your SOC 2"})
             break
-    y, m = map(int, c["period_end"].split("-"))
-    if (TODAY.year - y) * 12 + TODAY.month - m > 12:
-        out.append({"type": "Expired report", "text": f"SOC 2 period ended {c['period_end']}"})
+    try:
+        y, m = map(int, c["period_end"].split("-"))
+        ey, em = y + 1, m  # a SOC 2 report is treated as current for 12 months after its period ends
+        left = (ey - TODAY.year) * 12 + em - TODAY.month
+        month = date(ey, em, 1).strftime("%B %Y")
+        if left < 0:
+            gaps.append({"type": "SOC 2 expired", "text": f"Your SOC 2 expired in {month}. Please upload a new one"})
+        elif left <= 4:
+            gaps.append({"type": "SOC 2 expiring", "text": f"Your SOC 2 expires in {month}"})
+    except Exception:
+        gaps.append({"type": "Period unclear", "text": "We could not find the report period"})
     if c["opinion"] == "qualified":
-        out.append({"type": "Qualified opinion", "text": "Auditor found control failures"})
-    return out
+        gaps.append({"type": "Qualified opinion", "text": "Your auditor found control failures"})
+    exc = [{"id": x["id"], "text": x["text"], "status": x["status"]} for x in c["controls"] if x["status"] != "in place"]
+    return {"gaps": gaps, "exceptions": exc}
+
+
+def short_gap(g):
+    return {"Vendor not declared": lambda: g["text"].split(" is used")[0] + " not declared",
+            "SOC 2 expiring": lambda: "SOC 2 " + g["text"].split("SOC 2 ")[1],
+            }.get(g["type"], lambda: g["type"])()
 
 
 # ---------- synthetic book filler (to a 300-customer book) ----------
@@ -305,7 +356,8 @@ def generate_customers(start: int, n: int, seed: int = 7) -> dict:
              ("Manufacturing", "IP and supplier data"), ("Travel", "traveller passports and PII"), ("Insurance", "policyholder PII")]
     suffix = ["Group", "Labs", "Systems", "Health", "Partners", "Co", "Tech", "Services", "Digital", "Holdings"]
     use = {"Amazon Web Services": .9, "Okta": .6, "Atlassian Cloud": .6, "ADP": .4, "Snowflake": .3,
-           "Salesloft (incl. Drift)": .16, "CircleCI": .25, "Progress MOVEit Transfer": .1}
+           "Salesloft (incl. Drift)": .16, "CircleCI": .25, "Progress MOVEit Transfer": .1, "Microsoft 365": .55,
+           "Google Workspace": .4, "Slack": .6, "Zoom": .5, "GitHub": .35, "Cloudflare": .3, "Zendesk": .25, "HubSpot": .25}
     out, used = {}, set()
     for i in range(start, start + n):
         while True:

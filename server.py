@@ -110,16 +110,34 @@ def portal(cid: str):
             "run": ({k: v for k, v in runs[0].items() if k != "t0"} if runs else None), "alerts": alerts, "row": row}
 
 
+@app.get("/api/portal-list")
+def portal_list():
+    ids = [HOLDOUT] + [c for c in sorted(STATE["customers"], key=lambda x: int(x[1:])) if int(c[1:]) <= 25 and c != HOLDOUT]
+    names = {c: STATE["customers"][c]["name"] if c in STATE["customers"] else portal(c)["name"] for c in ids}
+    return [{"cid": c, "name": names[c]} for c in ids]
+
+
+@app.post("/api/portal/new")
+def portal_new():
+    nxt = max([int(c[1:]) for c in STATE["customers"]] + [len(STATE["customers"])]) + 1
+    STATE.setdefault("reserved", set())
+    while f"C{nxt:03d}" in STATE["reserved"]:
+        nxt += 1
+    cid = f"C{nxt:03d}"
+    STATE["reserved"].add(cid)
+    return {"cid": cid}
+
+
 @app.post("/api/portal/{cid}/upload")
-async def portal_upload(cid: str, files: List[UploadFile] = File(...)):
+async def portal_upload(cid: str, files: List[UploadFile] = File(...), company: str = Form("")):
     data = [(f.filename, await f.read()) for f in files]
     if not data:
         raise HTTPException(400, "No files")
     if not data[0][0].upper().startswith(cid):
         data[0] = (f"{cid}-{data[0][0]}", data[0][1])
-    run = pipeline.start_intake(STATE, data, "")
+    run = pipeline.start_intake(STATE, data, company)
     run["portal"] = cid
-    log(f"Customer portal: {cid} uploaded {len(data)} file(s).")
+    log(f"Customer portal: {company or cid} uploaded {len(data)} file(s).")
     return {"run": run["id"]}
 
 
@@ -172,7 +190,7 @@ async def ack(cid: str = Form(...), status: str = Form(...), note: str = Form(""
             log(f"{r['name']} replied: {status}" + (f", proof attached ({pname})" if pname else "") + ".")
             if status == "fixed" and STATE["autoplay"] and not STATE.get("peer_queued"):
                 STATE["peer_queued"] = True
-                STATE["news_queue"].append({"at": time.time() + 6, "kind": "peer", "title": "peer report", "text": "", "source": "peer"})
+                STATE["news_queue"].append({"at": time.time() + 4, "kind": "peer", "title": "peer report", "text": "", "source": "peer"})
             return r
     raise HTTPException(404, "Customer not in this incident")
 
@@ -245,7 +263,8 @@ def state():
     q = STATE["news_queue"]
     return {"result": STATE["result"], "alerts": STATE["alerts"], "events": STATE["events"][:60],
             "kev_status": STATE["kev_status"], "news_due": max(0, round(min(n["at"] for n in q) - time.time())) if q else None,
-            "outreach": STATE["outreach"],
+            "outreach": STATE["outreach"], "slack": bool(os.environ.get("SLACK_WEBHOOK_URL")),
+            "book_size": len(STATE["customers"]),
             "warnings": [{**w, "matched": len(w["matched"]), "done": len(w["done"])} for w in STATE["warnings"]]}
 
 
@@ -262,15 +281,31 @@ def outreach(company: str, vendor: str):
     return {"draft": engine.outreach_draft(company, vendor), "status": STATE["outreach"].get(company, "draft, needs approval")}
 
 
-class Company(BaseModel):
+class Lead(BaseModel):
     company: str
+    domain: str = ""
+    posts: int = 0
 
 
 @app.post("/api/outreach/approve")
-def outreach_approve(c: Company):
-    STATE["outreach"][c.company] = "approved, queued"
-    log(f"Outreach to {c.company} approved by a person. Queued.")
-    return {"status": STATE["outreach"][c.company]}
+def outreach_approve(c: Lead):
+    """A person approves the lead; it goes to the insurer's CRM (HubSpot if HUBSPOT_TOKEN is set)."""
+    tok = os.environ.get("HUBSPOT_TOKEN")
+    v = (STATE["result"] or {}).get("vendor", "Salesloft (incl. Drift)").split(" (")[0]
+    status = "Approved · CRM not connected (preview)"
+    if tok:
+        import requests
+        try:
+            r = requests.post("https://api.hubapi.com/crm/v3/objects/companies", timeout=15,
+                              headers={"Authorization": f"Bearer {tok}"},
+                              json={"properties": {"name": c.company, "domain": c.domain,
+                                                   "description": f"Lead from cyber insurer agent: {c.posts} job posts name {v}. Offer: free exposure check."}})
+            status = "Sent to HubSpot" if r.ok else f"HubSpot error {r.status_code}"
+        except Exception as e:
+            status = f"HubSpot unreachable ({type(e).__name__})"
+    STATE["outreach"][c.company] = status
+    log(f"Lead approved by a person: {c.company}. {status}.")
+    return {"status": status}
 
 
 @app.get("/api/vuln/{cve}")

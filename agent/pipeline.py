@@ -109,7 +109,7 @@ def _intake(st, run, files, company, size):
             s.done(" · ".join(f"{n}: {', '.join(k)}" for n, k in kinds))
         with Step(run, "read") as s:
             soc = next((t for (n, t), (_, k) in zip(docs, kinds) if "SOC 2" in k), docs[0][1] if docs else "")
-            m = re.match(r"(C\d\d)-", next((n for n, _ in docs), ""))
+            m = re.match(r"(C\d+)-", next((n for n, _ in docs), ""))
             with LOCK:
                 cid = m.group(1) if m else f"C{max(int(c[1:]) for c in st['customers']) + 1:03d}"
             mode = "Claude" if extract.use_llm() else "rules"
@@ -153,10 +153,14 @@ def _intake(st, run, files, company, size):
             with LOCK:
                 st["customers"][cid] = c
             st["log"](f"Intake: {c['name']} added to the book ({len(c['vendors'])} vendors, {len(c['controls'])} controls).")
-            s.done(f"Customer {cid} is live in the book. Reply sent: File received. {len(engine.customer_gaps(c))} gaps found.")
-        gaps = engine.customer_gaps(c)
+            n = len(engine.customer_gaps(c)["gaps"])
+            s.done(f"{c['name']} is in the book. Reply sent to the customer: {n} gap{'s' * (n != 1)} found.")
+        cg = engine.customer_gaps(c)
+        gaps = cg["gaps"]
+        reply = (f"File received. {len(gaps)} gap{'s' * (len(gaps) != 1)} found: " + ", ".join(engine.short_gap(g) for g in gaps) + "."
+                 if gaps else "File received. No gaps found.")
         run["summary"] = {"cid": cid, "name": c["name"], "flag": hit and hit["band"], "gaps": gaps,
-                          "reply": f"File received. {len(gaps)} gap{'s' * (len(gaps) != 1)} found."}
+                          "exceptions": cg["exceptions"], "reply": reply}
         if st.get("autoplay") and not st.get("result") and not st["news_queue"]:
             title, text = engine.NOTICES["drift"]
             st["news_queue"].append({"at": time.time() + st["autoplay"], "title": title, "text": text, "source": "Vendor news feed (replay)"})
@@ -215,7 +219,8 @@ def _incident(st, run, text, source):
         with Step(run, "signal") as s:
             s.done(f"{source}: “{text[:140]}{'…' if len(text) > 140 else ''}”")
         with Step(run, "vendor") as s:
-            v = engine.find_vendor_in_text(text)
+            with LOCK:
+                v = engine.find_vendor_in_text(text, st["customers"])
             if not v:
                 s.done("No vendor in the book matches this notice. No alert sent (no false alarm).")
                 for x in run["steps"][2:]:
@@ -227,8 +232,9 @@ def _incident(st, run, text, source):
             s.done(f"{v.split(' (')[0]} · attack path: {path}")
         run["title"] = v.split(" (")[0] + " breach"
         with Step(run, "duties") as s:
-            d = engine.VENDORS[v]["customer_duties"]
-            s.done(f"{len(d)} duties from {v.split(' (')[0]}'s own SOC 2")
+            d = engine.VENDORS.get(v, {}).get("customer_duties", [])
+            s.done(f"{len(d)} duties from {v.split(' (')[0]}'s own security documents" if d else
+                   "No duty list on file for this vendor yet: exposure only, duties marked for review")
         with LOCK:
             cust = dict(st["customers"])
         with Step(run, "exposed") as s:
@@ -284,7 +290,7 @@ def watcher(st):
     """Every few seconds: replay queued news notices when due, and check the CISA list for book vendors."""
     seen_kev = None
     while True:
-        time.sleep(3)
+        time.sleep(1)
         try:
             due = [n for n in st["news_queue"] if n["at"] <= time.time()]
             for n in due:

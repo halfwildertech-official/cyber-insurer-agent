@@ -39,3 +39,9 @@ FastAPI, Uvicorn, Requests, Pydantic, Anthropic Python SDK. Public feeds: CISA K
 - Demo: one sample customer (C21 Orchid Fintech, set with DEMO_HOLDOUT) is held back. Run "Salesloft Drift", then submit the
   sample pack: Orchid joins the open incident as Urgent and the alert updates.
 - Design system: static/app.css tokens at the top; all components use them.
+
+## v4 (judge-ready)
+- Insurer dashboard: `/` (Live run with 4 lanes, Exposed customers, Agent runs, CRM leads, Book, Audit trail).
+- Customer portal: `/portal` (company switcher incl. "New company", Refresh button, alerts with proof upload, shared warnings).
+- Works beyond the script: 16 vendors in the duty library; any vendor declared in a customer file is matched; unknown vendors give "no false alarm".
+- Optional: `HUBSPOT_TOKEN` pushes approved leads to HubSpot; `SLACK_WEBHOOK_URL` sends real Slack alerts; `ANTHROPIC_API_KEY` + `USE_LLM=1` lets Claude read any SOC 2 PDF.
