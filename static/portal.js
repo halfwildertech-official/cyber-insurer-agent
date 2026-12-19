@@ -31,6 +31,16 @@ function render() {
       <ul style="margin:0;padding-left:18px">${run.summary.gaps.map((g) => `<li><b>${esc(g.type)}:</b> ${esc(g.text)}</li>`).join("")}</ul>
       <div class="note" style="margin-top:var(--s2)">Your file is now on record with your insurer. We'll message you if a vendor you use is breached.</div></div></div></div>` : ""}` : "";
 
+  const w = (d.warnings || [])[0];
+  $("#warnPortal").hidden = !w;
+  if (w) $("#warnPortal").innerHTML = `<div class="card-head"><h2>Update from your insurer</h2><span class="right"><span class="badge b-amber plain">Synthetic sample</span><span class="cell-sub">${esc(w.t)}</span></span></div>
+    <div class="card-body stack">
+      <div><b>${esc(w.title)}</b></div>
+      <div>${esc(w.what_happened)} <span class="muted">(reported by ${esc(w.peer)}; we never share who)</span></div>
+      <div class="grid g2"><div><p class="section-title">What they did</p><ul style="margin:0;padding-left:18px">${w.peer_did.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>
+        <div><p class="section-title">Recommended for you</p><ul style="margin:0;padding-left:18px">${w.fixes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div></div>
+      ${w.is_done ? `<div class="ok-card">${ic("check")} Marked done. Your insurer has been told.</div>` : `<div class="row"><span class="spacer"></span><button class="btn btn-primary" data-wdone="${w.id}">${ic("check")}Done</button></div>`}
+    </div>`;
   const a = d.alerts[0], row = d.row;
   if (!a) { $("#alertsCard").innerHTML = `<div class="card-head"><h2>Alerts from your insurer</h2></div><div class="empty"><strong>No alerts</strong>You'll hear from us here, on Slack and by email if a vendor you rely on is breached.</div>`; return; }
   const replied = row?.ack;
@@ -58,6 +68,8 @@ async function tick() {
 
 document.addEventListener("change", (e) => { if (e.target.id === "proof") { P.proof = e.target.files[0]; $("#proofName").textContent = P.proof ? P.proof.name : "Attach proof"; } if (e.target.id === "fileInput") upload([...e.target.files]); });
 document.addEventListener("click", async (e) => {
+  const wd = e.target.closest("[data-wdone]");
+  if (wd) { await fetch(`/api/portal/${CID}/warning/${wd.dataset.wdone}/done`, { method: "POST" }); toast("Thanks. Your insurer has been told."); return tick1(); }
   const b = e.target.closest("[data-reply]"); if (!b) return;
   if (b.dataset.reply === "fixed" && !P.proof) { toast("Attach proof first, for example a screenshot or a config export."); return; }
   const fd = new FormData(); fd.append("cid", CID); fd.append("status", b.dataset.reply); if (P.proof) fd.append("proof", P.proof);

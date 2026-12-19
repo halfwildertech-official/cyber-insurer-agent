@@ -21,7 +21,7 @@ BASE_URL = os.environ.get("BASE_URL", "http://localhost:8000")
 HOLDOUT = os.environ.get("DEMO_HOLDOUT", "C14")
 UPLOADS = ROOT / "uploads"
 
-STATE = {"customers": {}, "result": None, "alerts": [], "events": [], "news_queue": [], "outreach": {},
+STATE = {"customers": {}, "result": None, "alerts": [], "warnings": [], "events": [], "news_queue": [], "outreach": {},
          "autoplay": int(os.environ.get("DEMO_AUTOPLAY", "8")), "base_url": BASE_URL, "kev_status": "not checked yet"}
 
 
@@ -35,7 +35,7 @@ STATE.update(log=log, on_change=lambda: None)
 def seed():
     p = extract.load_portfolio()
     STATE["customers"] = {k: v for k, v in p["customers"].items() if k != HOLDOUT}
-    STATE.update(result=None, alerts=[], mode=p["mode"], outreach={})
+    STATE.update(result=None, alerts=[], warnings=[], mode=p["mode"], outreach={}, peer_queued=False)
     STATE["news_queue"].clear()
     pipeline.RUNS.clear()
     STATE["events"].clear()
@@ -105,7 +105,8 @@ def portal(cid: str):
     runs = [r for r in pipeline.list_runs() if r["kind"] == "intake" and r.get("portal") == cid]
     alerts = [a for a in STATE["alerts"] if a["cid"] == cid and a["status"] == "sent"]
     row = next((r for r in (STATE["result"] or {}).get("rows", []) if r["cid"] == cid), None)
-    return {"cid": cid, "name": name, "in_book": bool(c), "sample": next((p.name for p in extract.REPORTS.glob(f"{cid}-*.md")), None),
+    warns = [{**w, "is_done": cid in w["done"], "matched": None, "done": None} for w in STATE["warnings"] if cid in w["matched"]]
+    return {"cid": cid, "name": name, "in_book": bool(c), "warnings": warns, "sample": next((p.name for p in extract.REPORTS.glob(f"{cid}-*.md")), None),
             "run": ({k: v for k, v in runs[0].items() if k != "t0"} if runs else None), "alerts": alerts, "row": row}
 
 
@@ -133,6 +134,23 @@ def portal_sample(cid: str):
     return {"run": run["id"]}
 
 
+@app.post("/api/portal/{cid}/warning/{wid}/done")
+def warning_done(cid: str, wid: str):
+    w = next((x for x in STATE["warnings"] if x["id"] == wid), None)
+    if not w or cid not in w["matched"]:
+        raise HTTPException(404)
+    if cid not in w["done"]:
+        w["done"].append(cid)
+        log(f"{STATE['customers'].get(cid, {}).get('name', cid)} marked the shared warning done.")
+    return {"ok": True}
+
+
+@app.post("/api/peer/replay")
+def peer_replay():
+    STATE["news_queue"].append({"at": time.time(), "kind": "peer", "title": "peer report", "text": "", "source": "peer"})
+    return {"queued": True}
+
+
 @app.post("/api/ack")
 async def ack(cid: str = Form(...), status: str = Form(...), note: str = Form(""), proof: UploadFile = File(None)):
     res = STATE["result"]
@@ -152,6 +170,9 @@ async def ack(cid: str = Form(...), status: str = Form(...), note: str = Form(""
                 if a["cid"] == cid:
                     a["reply"] = r["ack"]
             log(f"{r['name']} replied: {status}" + (f", proof attached ({pname})" if pname else "") + ".")
+            if status == "fixed" and STATE["autoplay"] and not STATE.get("peer_queued"):
+                STATE["peer_queued"] = True
+                STATE["news_queue"].append({"at": time.time() + 6, "kind": "peer", "title": "peer report", "text": "", "source": "peer"})
             return r
     raise HTTPException(404, "Customer not in this incident")
 
@@ -224,7 +245,8 @@ def state():
     q = STATE["news_queue"]
     return {"result": STATE["result"], "alerts": STATE["alerts"], "events": STATE["events"][:60],
             "kev_status": STATE["kev_status"], "news_due": max(0, round(min(n["at"] for n in q) - time.time())) if q else None,
-            "outreach": STATE["outreach"]}
+            "outreach": STATE["outreach"],
+            "warnings": [{**w, "matched": len(w["matched"]), "done": len(w["done"])} for w in STATE["warnings"]]}
 
 
 # ---------- outside the book ----------

@@ -118,7 +118,7 @@ function renderOverview() {
 
   $("#ovRuns").innerHTML = S.runs.length ? `<ul class="list">${S.runs.slice(0, 5).map((r) => `
       <li><span class="muted">${ic(r.kind === "intake" ? "inbox" : "alert")}</span><div class="grow"><div class="cell-title">${esc(r.title)}</div>
-      <div class="cell-sub">${r.kind === "intake" ? "Intake" : "Breach signal"} · ${esc(r.started)}</div></div>${runBadge(r)}</li>`).join("")}</ul>`
+      <div class="cell-sub">${({ intake: "Intake", incident: "Breach", warning: "Shared warning" })[r.kind]} · ${esc(r.started)}</div></div>${runBadge(r)}</li>`).join("")}</ul>`
     : `<div class="empty"><strong>No runs yet</strong>Submit a compliance pack or run a breach signal.</div>`;
 
   $("#ovVendors").innerHTML = `<table class="table"><thead><tr><th>Vendor</th><th class="r">Customers</th><th class="r">Duties on file</th></tr></thead><tbody>
@@ -143,7 +143,7 @@ function renderIntake() {
   $("#runList").innerHTML = runs.length ? runs.map((r) => `
     <li class="run" data-run="${r.id}" aria-selected="${r.id === S.selRun}">
       <span class="muted">${ic(r.kind === "intake" ? "file" : "alert")}</span>
-      <div style="min-width:0"><div class="t">${esc(r.title)}</div><div class="s">${r.kind === "intake" ? "Intake" : "Breach signal"} · ${esc(r.started)}</div>
+      <div style="min-width:0"><div class="t">${esc(r.title)}</div><div class="s">${({ intake: "Intake", incident: "Breach", warning: "Shared warning" })[r.kind]} · ${esc(r.started)}</div>
       ${r.status === "running" ? `<div class="progress"><i style="width:${pct(r)}%"></i></div>` : ""}</div>${runBadge(r)}</li>`).join("")
     : `<li class="empty">No runs yet.</li>`;
   const run = runs.find((r) => r.id === S.selRun);
@@ -197,6 +197,12 @@ function renderIncidents() {
     <div class="scroll" style="max-height:520px">${(tab === "wait" ? wait : sentA).map(item).join("") || `<div class="empty">Nothing here.</div>`}</div>
     <div class="card-body note" style="border-top:1px solid var(--border)">Likely + Urgent go straight to the customer's CISO, CEO and CTO on Slack. Likely + Watch go by email. Mentioned waits for you.</div>`;
 
+  const w = (S.state.warnings || [])[0];
+  $("#warnCard").hidden = !w;
+  if (w) $("#warnCard").innerHTML = `<div class="card-head"><h2>Shared warning</h2><span class="right"><span class="badge b-amber plain">Synthetic sample</span></span></div>
+    <div class="card-body stack" style="gap:var(--s2)"><div class="cell-title wrap">${esc(w.title)}</div>
+      <div class="cell-sub wrap">Reported by ${esc(w.peer)} · reporter never shown · ${esc(w.t)}</div>
+      <div class="row"><span class="badge b-blue plain">Sent to ${w.matched} customers</span><span class="badge b-green plain">${w.done} done</span></div></div>`;
   const run = S.runs.find((r) => r.kind === "incident" && r.summary?.vendor === res.vendor) || S.runs.find((r) => r.kind === "incident");
   $("#incRun").innerHTML = run ? `<div class="card-head"><h2>How the agent got here</h2><span class="right">${runBadge(run)}</span></div>${stepsHtml(run)}` : "";
 }

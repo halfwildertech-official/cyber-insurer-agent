@@ -1,0 +1,10 @@
+{
+  "_note": "SYNTHETIC SAMPLE for the hackathon demo. Not a real incident. The reporting customer is never shown.",
+  "reporter_label": "a peer in travel",
+  "title": "AI voice-clone call asking staff to approve a fake Salesforce app",
+  "what_happened": "A caller using a cloned voice of a senior IT colleague asked sales staff to approve a new Salesforce connected app 'to fix the Drift outage'. One person started the approval before it was stopped.",
+  "raw_text_with_names": "Reported by Priya N. (IT lead) at [peer company]. Call came from +44 20 xxxx; the voice sounded like our CTO.",
+  "peer_did": ["Blocked the app", "Restricted connected-app approvals to admins only", "Added IP restrictions on Salesforce logins", "Warned all staff about voice-clone calls"],
+  "fixes": ["Allow only admins to approve new Salesforce connected apps", "Add IP restrictions to Salesforce logins and connected apps", "Review connected apps added in the last 30 days", "Tell staff: IT never asks you to approve an app by phone"],
+  "match": "uses Salesforce with connected apps"
+}

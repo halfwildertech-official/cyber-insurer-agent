@@ -231,3 +231,4 @@ pre.draft { white-space: pre-wrap; font: var(--fs-sm)/1.6 var(--font); backgroun
 .path { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 2px 8px; font-size: var(--fs-xs); }
 
 [hidden] { display: none !important; }
+.cell-title.wrap, .cell-sub.wrap { white-space: normal; }

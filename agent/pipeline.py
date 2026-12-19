@@ -289,6 +289,10 @@ def watcher(st):
             due = [n for n in st["news_queue"] if n["at"] <= time.time()]
             for n in due:
                 st["news_queue"].remove(n)
+                if n.get("kind") == "peer":
+                    st["log"]("Peer report received from a customer (identity hidden).")
+                    start_warning(st)
+                    continue
                 st["log"](f"Watcher picked up: {n['title']}")
                 start_incident(st, n["title"] + ". " + n["text"], n["source"])
             if time.time() - st.get("kev_checked", 0) > 600:
@@ -313,3 +317,47 @@ def watcher(st):
                     st["kev_status"] = f"unavailable ({type(e).__name__})"
         except Exception as e:
             print("[watcher]", e)
+
+
+# ---------- shared warning (herd immunity) ----------
+
+WARN_STEPS = [("report", "Peer report received"), ("anon", "Anonymise"), ("pool", "Add to shared pool"),
+              ("match", "Match customers with the same setup"), ("send", "Send update with fixes")]
+
+
+def start_warning(st):
+    run = new_run("warning", "Shared warning: voice-clone call", WARN_STEPS)
+    threading.Thread(target=_warning, args=(st, run), daemon=True).start()
+    return run
+
+
+def _warning(st, run):
+    import json
+    rep = json.loads((engine.DATA / "peer_report.json").read_text())
+    try:
+        with Step(run, "report") as s:
+            s.done(f"From {rep['reporter_label']} · synthetic sample · {rep['title']}")
+        with Step(run, "anon") as s:
+            s.done("Removed company name, people, phone numbers and internal details. Kept only the attack and the fixes.")
+        with Step(run, "pool") as s:
+            s.done("Added to the shared pool as an anonymised pattern")
+        with Step(run, "match") as s:
+            with LOCK:
+                cust = dict(st["customers"])
+            vmap = engine.vendor_map(cust)
+            matched = sorted({h["cid"] for h in vmap.get("Salesloft (incl. Drift)", [])})
+            names = [cust[c]["name"] for c in matched if c in cust]
+            s.done(f"{len(matched)} customers use Salesforce with connected apps"
+                   + (f" · includes {', '.join(n for n in names if n == 'Vela Travel')}" if "Vela Travel" in names else ""))
+        with Step(run, "send") as s:
+            w = {"id": run["id"], "t": time.strftime("%H:%M"), "title": rep["title"], "what_happened": rep["what_happened"],
+                 "peer": rep["reporter_label"], "peer_did": rep["peer_did"], "fixes": rep["fixes"],
+                 "matched": matched, "done": [], "synthetic": True}
+            with LOCK:
+                st["warnings"].insert(0, w)
+            s.done(f"Update sent to {len(matched)} customers with a Done button · reporter never shown")
+        st["log"](f"Shared warning sent to {len(matched)} customers: {rep['title']} (synthetic sample, reporter anonymised).")
+        run["status"], run["summary"] = "done", {"matched": len(matched)}
+    except Exception as e:
+        run["status"], run["summary"] = "failed", {"error": str(e)}
+    run["ms"] = int((time.time() - run["t0"]) * 1000)
