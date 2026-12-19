@@ -193,7 +193,7 @@ function renderIncidents() {
         <button class="btn btn-sm" data-al="call" data-id="${x.id}" ${x.call ? "disabled" : ""}>${x.call ? esc(x.call) : "Book a call"}</button>
         <button class="btn btn-sm" data-al="correction" data-id="${x.id}">Send correction</button></div></div>`;
   $("#inbox").innerHTML = `<div class="card-head"><h2>Underwriter inbox</h2><span class="right">${wait.length ? `<button class="btn btn-sm" id="approveAll">Approve all ${wait.length}</button>` : ""}</span></div>
-    <div class="tabs"><button class="tab" data-tab="wait" aria-selected="${tab === "wait"}">Needs you (${wait.length})</button><button class="tab" data-tab="sent" aria-selected="${tab === "sent"}">Copies of sent alerts (${sentA.length})</button></div>
+    <div class="tabs"><button class="tab" data-tab="wait" aria-selected="${tab === "wait"}">Needs you (${wait.length})</button><button class="tab" data-tab="sent" aria-selected="${tab === "sent"}">Sent copies (${sentA.length})</button></div>
     <div class="scroll" style="max-height:520px">${(tab === "wait" ? wait : sentA).map(item).join("") || `<div class="empty">Nothing here.</div>`}</div>
     <div class="card-body note" style="border-top:1px solid var(--border)">Likely + Urgent go straight to the customer's CISO, CEO and CTO on Slack. Likely + Watch go by email. Mentioned waits for you.</div>`;
 
@@ -205,7 +205,7 @@ function alertLabel(cid) {
   const a = (S.state.alerts || []).find((x) => x.cid === cid);
   if (!a) return "—";
   if (a.status === "waiting for underwriter") return `<span style="color:var(--amber)">Waiting for you</span>`;
-  return `${esc(a.channel)} · ${a.channel === "Slack" ? "CISO, CEO, CTO" : esc(a.to)}`;
+  return `${esc(a.channel)} · ${a.channel === "Slack" ? "execs" : esc(a.to)}`;
 }
 
 function renderCustomers() {
